@@ -107,11 +107,14 @@
     <!-- Terms Checkbox -->
     <div class="pt-0.5">
         <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="terms" required class="w-4 h-4 rounded-sm border-gray-300 text-[#2D6A4F] focus:ring-[#2D6A4F]">
+            <input type="checkbox" name="terms" id="terms-checkbox" {{ old('terms') ? 'checked' : '' }} required class="w-4 h-4 rounded-sm border-gray-300 text-[#2D6A4F] focus:ring-[#2D6A4F]">
             <span class="text-xs text-gray-600">
-                Saya menyetujui <a href="#" class="font-bold text-gray-900 hover:underline">Syarat &amp; Ketentuan Sewa</a>
+                Saya menyetujui <button type="button" onclick="openTermsModal()" class="font-bold text-gray-900 hover:underline cursor-pointer">Syarat &amp; Ketentuan Sewa</button>
             </span>
         </label>
+        @error('terms')
+            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+        @enderror
     </div>
 
     <button type="submit" class="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#2D6A4F] hover:bg-[#1B4332] shadow-md transition duration-200 cursor-pointer mt-1">
@@ -119,8 +122,48 @@
     </button>
 </form>
 
+<!-- Modal Syarat & Ketentuan Sewa -->
+<div id="terms-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onclick="if(event.target === this) closeTermsModal()">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+            <h3 class="text-sm font-extrabold text-gray-900">Syarat &amp; Ketentuan Sewa CampEase</h3>
+            <button type="button" onclick="closeTermsModal()" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="mt-3 space-y-2.5 text-xs text-gray-600 leading-relaxed max-h-60 overflow-y-auto pr-1">
+            <p>1. Penyewa wajib mengisi data identitas dan nomor WhatsApp aktif yang valid untuk keperluan konfirmasi reservasi.</p>
+            <p>2. Pembayaran reservasi kavling maupun sewa perlengkapan dilakukan sesuai nominal yang tertera pada rincian biaya.</p>
+            <p>3. Perlengkapan camping yang disewa wajib dijaga kebersihan dan keutuhannya hingga waktu pengembalian.</p>
+            <p>4. Kerusakan atau kehilangan perlengkapan akibat kelalaian penyewa akan dikenakan biaya penggantian sesuai ketentuan basecamp.</p>
+            <p>5. Pembatalan atau perubahan jadwal dapat dikonfirmasi maksimal H-1 sebelum tanggal check-in melalui admin CampEase.</p>
+        </div>
+        <div class="mt-5 flex items-center justify-end gap-2">
+            <button type="button" onclick="closeTermsModal()" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold cursor-pointer transition">
+                Tutup
+            </button>
+            <button type="button" onclick="acceptTermsAndClose()" class="px-4 py-2 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold cursor-pointer transition">
+                Saya Setuju
+            </button>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
 <script>
+    function openTermsModal() {
+        document.getElementById('terms-modal').classList.remove('hidden');
+    }
+
+    function closeTermsModal() {
+        document.getElementById('terms-modal').classList.add('hidden');
+    }
+
+    function acceptTermsAndClose() {
+        document.getElementById('terms-checkbox').checked = true;
+        closeTermsModal();
+    }
+
     function toggleRegisterPassword() {
         const input = document.getElementById('password');
         const icon = document.getElementById('reg-pwd-icon');

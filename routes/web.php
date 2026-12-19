@@ -29,9 +29,18 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/', [HomeController::class, 'index'])->name('guest.home');
 Route::post('/sewa-peralatan', [HomeController::class, 'storeEquipmentRental'])->name('guest.equipment.rent');
-Route::get('/explore', [HomeController::class, 'explore'])->name('guest.explore');
 Route::get('/accommodation/{slug}', [HomeController::class, 'show'])->name('guest.accommodation.show');
 Route::get('/about', [HomeController::class, 'about'])->name('guest.about');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/explore', [HomeController::class, 'explore'])->name('guest.explore');
+    Route::get('/booking', [HomeController::class, 'explore'])->name('guest.booking');
+    Route::post('/booking-tempat', [HomeController::class, 'storeSpotBooking'])->name('guest.spot-booking.store');
+    Route::post('/booking-order', [HomeController::class, 'checkoutBookingOrder'])->name('guest.booking.checkout');
+    Route::get('/pembayaran', [HomeController::class, 'showPaymentForm'])->name('guest.payment.show');
+    Route::post('/pembayaran/proses', [HomeController::class, 'processPayment'])->name('guest.payment.process');
+    Route::get('/pembayaran/menunggu', [HomeController::class, 'showPaymentWaiting'])->name('guest.payment.waiting');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -59,6 +68,7 @@ Route::middleware(['auth', 'role:user,staff,admin'])->group(function () {
     Route::get('/my-bookings/{code}', [BookingController::class, 'show'])->name('booking.show');
     Route::post('/my-bookings/{id}/payment', [BookingController::class, 'uploadPayment'])->name('booking.payment.upload');
     Route::post('/my-bookings/{id}/cancel', [BookingController::class, 'cancel'])->name('booking.cancel');
+    Route::post('/my-bookings/spot/{id}/cancel', [BookingController::class, 'cancelSpot'])->name('booking.spot.cancel');
     Route::post('/my-bookings/{id}/extend', [BookingController::class, 'extendStay'])->name('booking.extend');
     Route::post('/my-bookings/{id}/review', [BookingController::class, 'storeReview'])->name('booking.review.store');
 

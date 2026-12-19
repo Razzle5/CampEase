@@ -9,6 +9,7 @@ use App\Models\EquipmentRental;
 use App\Models\Facility;
 use App\Models\Location;
 use App\Models\Review;
+use App\Models\SpotBooking;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -240,82 +241,412 @@ class HomeController extends Controller
         ])->with('success', "Pesanan sewa peralatan ($rentalCode) berhasil dikonfirmasi!");
     }
 
+    /**
+     * Configuration for Gunung Lestari Camping Ground interactive map (25 spots across Areas A - E).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function getCampingAreasConfig(): array
+    {
+        return [
+            'A' => [
+                'code' => 'A',
+                'name' => 'Camping A',
+                'subtitle' => 'Sunrise Ridge & Lake East',
+                'price' => 150000,
+                'label_pos' => ['x' => 77.5, 'y' => 12.2],
+                'spots' => [
+                    ['code' => 'A-001', 'x' => 73.2, 'y' => 18.0],
+                    ['code' => 'A-002', 'x' => 77.5, 'y' => 18.0],
+                    ['code' => 'A-003', 'x' => 81.8, 'y' => 18.0],
+                    ['code' => 'A-004', 'x' => 75.3, 'y' => 24.5],
+                    ['code' => 'A-005', 'x' => 79.7, 'y' => 24.5],
+                ],
+            ],
+            'B' => [
+                'code' => 'B',
+                'name' => 'Camping B',
+                'subtitle' => 'Pine Forest North',
+                'price' => 125000,
+                'label_pos' => ['x' => 32.0, 'y' => 9.8],
+                'spots' => [
+                    ['code' => 'B-001', 'x' => 27.5, 'y' => 15.5],
+                    ['code' => 'B-002', 'x' => 32.0, 'y' => 15.5],
+                    ['code' => 'B-003', 'x' => 36.2, 'y' => 15.5],
+                    ['code' => 'B-004', 'x' => 29.8, 'y' => 21.5],
+                    ['code' => 'B-005', 'x' => 34.2, 'y' => 21.5],
+                ],
+            ],
+            'C' => [
+                'code' => 'C',
+                'name' => 'Camping C',
+                'subtitle' => 'Lakeside Shore',
+                'price' => 135000,
+                'label_pos' => ['x' => 72.5, 'y' => 42.2],
+                'spots' => [
+                    ['code' => 'C-001', 'x' => 68.2, 'y' => 47.0],
+                    ['code' => 'C-002', 'x' => 72.5, 'y' => 47.0],
+                    ['code' => 'C-003', 'x' => 76.8, 'y' => 47.0],
+                    ['code' => 'C-004', 'x' => 70.3, 'y' => 53.2],
+                    ['code' => 'C-005', 'x' => 74.7, 'y' => 53.2],
+                ],
+            ],
+            'D' => [
+                'code' => 'D',
+                'name' => 'Camping D',
+                'subtitle' => 'Creek & Bridge Valley',
+                'price' => 120000,
+                'label_pos' => ['x' => 21.5, 'y' => 32.8],
+                'spots' => [
+                    ['code' => 'D-001', 'x' => 17.0, 'y' => 38.2],
+                    ['code' => 'D-002', 'x' => 21.4, 'y' => 38.2],
+                    ['code' => 'D-003', 'x' => 25.7, 'y' => 38.2],
+                    ['code' => 'D-004', 'x' => 19.2, 'y' => 44.2],
+                    ['code' => 'D-005', 'x' => 23.6, 'y' => 44.2],
+                ],
+            ],
+            'E' => [
+                'code' => 'E',
+                'name' => 'Camping E',
+                'subtitle' => 'Basecamp & Coastal Breeze',
+                'price' => 100000,
+                'label_pos' => ['x' => 59.0, 'y' => 59.6],
+                'spots' => [
+                    ['code' => 'E-001', 'x' => 54.8, 'y' => 64.5],
+                    ['code' => 'E-002', 'x' => 59.1, 'y' => 64.5],
+                    ['code' => 'E-003', 'x' => 63.4, 'y' => 64.5],
+                    ['code' => 'E-004', 'x' => 57.0, 'y' => 70.5],
+                    ['code' => 'E-005', 'x' => 61.3, 'y' => 70.5],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Collect currently occupied spot codes (seeded demo + active DB bookings).
+     *
+     * @return array<int, string>
+     */
+    private function getOccupiedSpotCodes(): array
+    {
+        $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
+
+        try {
+            if (Schema::hasTable('spot_bookings')) {
+                $booked = SpotBooking::whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out'])
+                    ->whereDate('check_out', '>=', Carbon::today())
+                    ->pluck('spot_code')
+                    ->all();
+
+                $occupied = array_values(array_unique(array_merge($occupied, $booked)));
+            }
+        } catch (\Throwable $e) {
+            // Gracefully fall back to default occupied spots when DB is offline
+        }
+
+        return $occupied;
+    }
+
     public function explore(Request $request): View
     {
-        $categories = AccommodationCategory::all();
-        $locations = Location::where('status', 'active')->get();
-        $facilities = Facility::all();
-
-        $query = Accommodation::with(['category', 'location', 'facilities', 'reviews'])
-            ->where('status', 'available');
-
-        // Filter by keyword (name or description or location)
-        if ($request->filled('q')) {
-            $keyword = $request->input('q');
-            $query->where(function ($q) use ($keyword) {
-                $q->where('name', 'like', "%{$keyword}%")
-                  ->orWhere('description', 'like', "%{$keyword}%")
-                  ->orWhereHas('location', function ($locQ) use ($keyword) {
-                      $locQ->where('name', 'like', "%{$keyword}%")
-                           ->orWhere('address', 'like', "%{$keyword}%");
-                  });
-            });
-        }
-
-        // Filter by category slug
-        if ($request->filled('category')) {
-            $catSlug = $request->input('category');
-            $query->whereHas('category', function ($q) use ($catSlug) {
-                $q->where('slug', $catSlug);
-            });
-        }
-
-        // Filter by location id or slug
-        if ($request->filled('location')) {
-            $loc = $request->input('location');
-            $query->whereHas('location', function ($q) use ($loc) {
-                $q->where('id', $loc)->orWhere('slug', $loc);
-            });
-        }
-
-        // Filter by guest capacity
-        if ($request->filled('guests') && is_numeric($request->guests)) {
-            $query->where('capacity', '>=', (int)$request->guests);
-        }
-
-        // Filter by min/max price
-        if ($request->filled('min_price') && is_numeric($request->min_price)) {
-            $query->where('price_per_night', '>=', (float)$request->min_price);
-        }
-        if ($request->filled('max_price') && is_numeric($request->max_price)) {
-            $query->where('price_per_night', '<=', (float)$request->max_price);
-        }
-
-        // Filter by facility
-        if ($request->filled('facility')) {
-            $facilityId = $request->input('facility');
-            $query->whereHas('facilities', function ($q) use ($facilityId) {
-                $q->where('facilities.id', $facilityId);
-            });
-        }
-
-        // Sorting
-        $sort = $request->input('sort', 'latest');
-        match ($sort) {
-            'price_low' => $query->orderBy('price_per_night', 'asc'),
-            'price_high' => $query->orderBy('price_per_night', 'desc'),
-            'capacity' => $query->orderBy('capacity', 'desc'),
-            default => $query->latest(),
-        };
-
-        $accommodations = $query->paginate(9)->withQueryString();
+        $areas = $this->getCampingAreasConfig();
+        $occupiedSpots = $this->getOccupiedSpotCodes();
+        $guestFeePerPerson = 20000;
+        $defaultArea = 'E';
+        $equipments = $this->getEquipmentCatalog();
+        $pendingSpotDraft = session('pending_spot_draft');
 
         return view('guest.explore', compact(
-            'accommodations',
-            'categories',
-            'locations',
-            'facilities'
+            'areas',
+            'occupiedSpots',
+            'guestFeePerPerson',
+            'defaultArea',
+            'equipments',
+            'pendingSpotDraft'
         ));
+    }
+
+    public function storeSpotBooking(Request $request): RedirectResponse
+    {
+        $areas = $this->getCampingAreasConfig();
+        $allSpots = collect($areas)->flatMap(function ($area) {
+            return collect($area['spots'])->map(fn ($spot) => [
+                'code' => $spot['code'],
+                'area_code' => $area['code'],
+                'area_name' => $area['name'],
+                'price' => $area['price'],
+            ]);
+        })->keyBy('code');
+
+        $validated = $request->validate([
+            'spot_code' => ['required', 'string', 'max:20'],
+            'check_in' => ['required', 'date', 'after_or_equal:today'],
+            'check_out' => ['required', 'date', 'after:check_in'],
+            'customer_name' => ['required', 'string', 'max:120'],
+            'whatsapp_number' => ['required', 'string', 'max:30'],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:10'],
+        ], [
+            'spot_code.required' => 'Silakan pilih kode tenda/tempat camping pada peta atau daftar area terlebih dahulu.',
+            'check_in.required' => 'Tanggal check-in wajib dipilih.',
+            'check_in.after_or_equal' => 'Tanggal check-in minimal hari ini.',
+            'check_out.required' => 'Tanggal check-out wajib dipilih.',
+            'check_out.after' => 'Tanggal check-out harus setelah tanggal check-in.',
+            'customer_name.required' => 'Nama lengkap wajib diisi.',
+            'whatsapp_number.required' => 'Nomor WhatsApp wajib diisi.',
+            'guest_count.required' => 'Jumlah pengunjung wajib diisi.',
+        ]);
+
+        $spotCode = strtoupper(trim($validated['spot_code']));
+        if (!$allSpots->has($spotCode)) {
+            return back()->withInput()->with('error', 'Kode tempat camping tidak valid.');
+        }
+
+        $occupiedSpots = $this->getOccupiedSpotCodes();
+        if (in_array($spotCode, $occupiedSpots, true)) {
+            return back()->withInput()->with('error', "Maaf, tempat camping {$spotCode} sudah terisi. Silakan pilih spot lain yang tersedia.");
+        }
+
+        $spotInfo = $allSpots->get($spotCode);
+        $checkIn = Carbon::parse($validated['check_in']);
+        $checkOut = Carbon::parse($validated['check_out']);
+        $nights = max(1, $checkIn->diffInDays($checkOut));
+
+        $spotPricePerNight = (int) $spotInfo['price'];
+        $guestFeePerPerson = 20000;
+        $guestCount = (int) $validated['guest_count'];
+
+        $spotTotal = $spotPricePerNight * $nights;
+        $guestTotal = $guestCount * $guestFeePerPerson * $nights;
+        $grandTotal = $spotTotal + $guestTotal;
+
+        // Store as temporary draft in session (NOT saved to DB until payment is confirmed)
+        session([
+            'pending_spot_draft' => [
+                'area_code' => $spotInfo['area_code'],
+                'area_name' => $spotInfo['area_name'],
+                'spot_code' => $spotCode,
+                'customer_name' => $validated['customer_name'],
+                'whatsapp_number' => $validated['whatsapp_number'],
+                'check_in' => $checkIn->format('d M Y'),
+                'check_out' => $checkOut->format('d M Y'),
+                'check_in_raw' => $validated['check_in'],
+                'check_out_raw' => $validated['check_out'],
+                'nights' => $nights,
+                'guest_count' => $guestCount,
+                'spot_price_per_night' => $spotPricePerNight,
+                'spot_total' => $spotTotal,
+                'guest_total' => $guestTotal,
+                'total_price' => $grandTotal,
+            ],
+        ]);
+
+        return redirect()->route('guest.booking');
+    }
+
+    public function checkoutBookingOrder(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'customer_name' => ['required', 'string', 'max:120'],
+            'whatsapp_number' => ['required', 'string', 'max:30'],
+            'pickup_date' => ['required', 'date'],
+            'return_date' => ['required', 'date', 'after_or_equal:pickup_date'],
+            'pickup_method' => ['required', 'in:basecamp,delivery'],
+            'zone_code' => ['required', 'string', 'max:30'],
+            'zone_price' => ['required', 'numeric', 'min:0'],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:30'],
+            'items_json' => ['required', 'string'],
+        ], [
+            'customer_name.required' => 'Nama lengkap wajib diisi.',
+            'whatsapp_number.required' => 'Nomor WhatsApp wajib diisi.',
+            'pickup_date.required' => 'Tanggal pengambilan wajib dipilih.',
+            'return_date.required' => 'Tanggal pengembalian wajib dipilih.',
+            'return_date.after_or_equal' => 'Tanggal pengembalian tidak boleh sebelum tanggal pengambilan.',
+        ]);
+
+        $rawItems = json_decode($validated['items_json'], true);
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            return back()->withInput()->with('error', 'Silakan pilih minimal 1 peralatan camping terlebih dahulu.');
+        }
+
+        $catalogById = collect($this->getEquipmentCatalog())->keyBy('id');
+        $normalizedItems = [];
+        $dailyEquipmentSum = 0;
+
+        foreach ($rawItems as $item) {
+            $id = $item['id'] ?? null;
+            $qty = max(1, (int) ($item['qty'] ?? 1));
+            if ($id && $catalogById->has($id)) {
+                $catalogItem = $catalogById->get($id);
+                $unitPrice = (int) $catalogItem['cart_price'];
+                $dailyEquipmentSum += $unitPrice * $qty;
+                $normalizedItems[] = [
+                    'id' => $id,
+                    'name' => $catalogItem['name'],
+                    'price' => $unitPrice,
+                    'qty' => $qty,
+                ];
+            }
+        }
+
+        if (count($normalizedItems) === 0) {
+            return back()->withInput()->with('error', 'Item peralatan yang dipilih tidak valid.');
+        }
+
+        $pickup = Carbon::parse($validated['pickup_date']);
+        $return = Carbon::parse($validated['return_date']);
+        $nights = max(1, $pickup->diffInDays($return));
+
+        $spotCode = strtoupper(trim($validated['zone_code']));
+        $areaCode = substr($spotCode, 0, 1);
+        $areas = $this->getCampingAreasConfig();
+        $areaName = $areas[$areaCode]['name'] ?? ('Camping ' . $areaCode);
+
+        $zonePricePerNight = (float) $validated['zone_price'];
+        $guestCount = (int) $validated['guest_count'];
+        $guestFeePerPerson = 20000;
+
+        $spotTotal = $zonePricePerNight * $nights;
+        $guestTotal = $guestCount * $guestFeePerPerson * $nights;
+        $zoneTotal = $spotTotal + $guestTotal;
+
+        $equipmentSubtotal = $dailyEquipmentSum * $nights;
+        $deliveryFee = $validated['pickup_method'] === 'delivery' ? 25000 : 0;
+        $rentalSubtotalWithDelivery = $equipmentSubtotal + $deliveryFee;
+        $grandTotal = $zoneTotal + $rentalSubtotalWithDelivery;
+
+        session([
+            'pending_checkout' => [
+                'area_code' => $areaCode,
+                'area_name' => $areaName,
+                'spot_code' => $spotCode,
+                'zone_price_per_night' => $zonePricePerNight,
+                'guest_count' => $guestCount,
+                'guest_fee_per_person' => $guestFeePerPerson,
+                'nights' => $nights,
+                'spot_total' => $spotTotal,
+                'guest_total' => $guestTotal,
+                'zone_total' => $zoneTotal,
+                'customer_name' => $validated['customer_name'],
+                'whatsapp_number' => $validated['whatsapp_number'],
+                'pickup_date_raw' => $validated['pickup_date'],
+                'return_date_raw' => $validated['return_date'],
+                'pickup_date' => $pickup->format('d M Y'),
+                'return_date' => $return->format('d M Y'),
+                'pickup_method' => $validated['pickup_method'],
+                'pickup_method_label' => $validated['pickup_method'] === 'delivery' ? 'Antar ke Area Camping' : 'Ambil di Basecamp CampEase (Gratis)',
+                'items' => $normalizedItems,
+                'equipment_subtotal' => $equipmentSubtotal,
+                'delivery_fee' => $deliveryFee,
+                'rental_subtotal' => $rentalSubtotalWithDelivery,
+                'grand_total' => $grandTotal,
+            ],
+        ]);
+
+        return redirect()->route('guest.payment.show');
+    }
+
+    public function showPaymentForm(): View|RedirectResponse
+    {
+        $checkout = session('pending_checkout');
+        if (!$checkout) {
+            return redirect()->route('guest.booking')
+                ->with('info', 'Silakan pilih tempat camping dan peralatan terlebih dahulu.');
+        }
+
+        return view('guest.payment', compact('checkout'));
+    }
+
+    public function processPayment(Request $request): RedirectResponse
+    {
+        $checkout = session('pending_checkout');
+        if (!$checkout) {
+            return redirect()->route('guest.booking')
+                ->with('error', 'Sesi pemesanan telah berakhir. Silakan ulangi reservasi.');
+        }
+
+        $validated = $request->validate([
+            'payment_method' => ['required', 'in:transfer_bank,e_wallet,virtual_account,qris'],
+        ], [
+            'payment_method.required' => 'Silakan pilih metode pembayaran terlebih dahulu.',
+        ]);
+
+        $bookingCode = 'CMP-' . strtoupper(Str::random(6));
+        $rentalCode = 'RNT-' . strtoupper(Str::random(6));
+        $uniqueCode = (string) random_int(10000, 99999);
+
+        // Save both SpotBooking and EquipmentRental ONLY after user confirms payment
+        try {
+            if (Schema::hasTable('spot_bookings')) {
+                SpotBooking::create([
+                    'booking_code' => $bookingCode,
+                    'user_id' => Auth::id(),
+                    'area_code' => $checkout['area_code'],
+                    'spot_code' => $checkout['spot_code'],
+                    'check_in' => $checkout['pickup_date_raw'],
+                    'check_out' => $checkout['return_date_raw'],
+                    'duration_nights' => $checkout['nights'],
+                    'customer_name' => $checkout['customer_name'],
+                    'whatsapp_number' => $checkout['whatsapp_number'],
+                    'guest_count' => $checkout['guest_count'],
+                    'spot_price_per_night' => $checkout['zone_price_per_night'],
+                    'guest_fee_per_person' => $checkout['guest_fee_per_person'],
+                    'total_price' => $checkout['zone_total'],
+                    'status' => 'Confirmed',
+                ]);
+            }
+
+            if (Schema::hasTable('equipment_rentals')) {
+                EquipmentRental::create([
+                    'rental_code' => $rentalCode,
+                    'user_id' => Auth::id(),
+                    'zone_code' => $checkout['spot_code'],
+                    'zone_price_per_night' => $checkout['zone_price_per_night'],
+                    'guest_count' => $checkout['guest_count'],
+                    'guest_fee_per_person' => $checkout['guest_fee_per_person'],
+                    'duration_nights' => $checkout['nights'],
+                    'customer_name' => $checkout['customer_name'],
+                    'whatsapp_number' => $checkout['whatsapp_number'],
+                    'pickup_date' => $checkout['pickup_date_raw'],
+                    'return_date' => $checkout['return_date_raw'],
+                    'pickup_method' => $checkout['pickup_method'],
+                    'delivery_fee' => $checkout['delivery_fee'],
+                    'items' => $checkout['items'],
+                    'equipment_subtotal' => $checkout['equipment_subtotal'],
+                    'zone_total' => $checkout['zone_total'],
+                    'grand_total' => $checkout['grand_total'],
+                    'status' => 'Confirmed',
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // Gracefully continue if DB is offline
+        }
+
+        session([
+            'payment_waiting' => [
+                'booking_code' => $bookingCode,
+                'rental_code' => $rentalCode,
+                'payment_method' => $validated['payment_method'],
+                'unique_code' => $uniqueCode,
+                'grand_total' => $checkout['grand_total'],
+                'spot_code' => $checkout['spot_code'],
+                'customer_name' => $checkout['customer_name'],
+                'expires_at' => now()->addMinutes(15)->timestamp,
+            ],
+        ]);
+
+        session()->forget(['pending_spot_draft', 'pending_checkout']);
+
+        return redirect()->route('guest.payment.waiting');
+    }
+
+    public function showPaymentWaiting(): View|RedirectResponse
+    {
+        $waiting = session('payment_waiting');
+        if (!$waiting) {
+            return redirect()->route('booking.index');
+        }
+
+        return view('guest.payment-waiting', compact('waiting'));
     }
 
     public function show(string $slug): View

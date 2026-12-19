@@ -36,7 +36,7 @@
             <p>&copy; {{ date('Y') }} CampEase Indonesia. All rights reserved.</p>
             <div class="flex items-center gap-5">
                 <a href="{{ route('guest.home') }}" class="hover:text-white transition">Beranda</a>
-                <a href="{{ route('guest.explore') }}" class="hover:text-white transition">Booking</a>
+                <a href="{{ route('guest.booking') }}" class="hover:text-white transition">Booking</a>
                 <a href="{{ route('guest.about') }}" class="hover:text-white transition">Tentang Kami</a>
             </div>
         </div>

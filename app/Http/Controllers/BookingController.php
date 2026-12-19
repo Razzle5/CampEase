@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Accommodation;
 use App\Models\ActivityLog;
 use App\Models\Booking;
+use App\Models\EquipmentRental;
 use App\Models\ExtensionRequest;
 use App\Models\Payment;
 use App\Models\Review;
+use App\Models\SpotBooking;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -136,7 +139,15 @@ class BookingController extends Controller
             ->latest()
             ->paginate(10);
 
-        return view('guest.booking-history', compact('bookings'));
+        $spotBookings = Schema::hasTable('spot_bookings')
+            ? SpotBooking::where('user_id', Auth::id())->latest()->get()
+            : collect();
+
+        $equipmentRentals = Schema::hasTable('equipment_rentals')
+            ? EquipmentRental::where('user_id', Auth::id())->latest()->get()
+            : collect();
+
+        return view('guest.booking-history', compact('bookings', 'spotBookings', 'equipmentRentals'));
     }
 
     /**
@@ -154,7 +165,21 @@ class BookingController extends Controller
             'user'
         ])
         ->where('booking_code', $code)
-        ->firstOrFail();
+        ->first();
+
+        if (!$booking && Schema::hasTable('spot_bookings')) {
+            $spotBooking = SpotBooking::where('booking_code', $code)->firstOrFail();
+
+            if (Auth::user()->isUser() && $spotBooking->user_id !== Auth::id()) {
+                abort(403, 'Anda tidak memiliki hak akses untuk melihat booking ini.');
+            }
+
+            return view('guest.spot-booking-detail', compact('spotBooking'));
+        }
+
+        if (!$booking) {
+            abort(404);
+        }
 
         // Ensure user can only view their own booking unless staff/admin
         if (Auth::user()->isUser() && $booking->user_id !== Auth::id()) {
@@ -162,6 +187,27 @@ class BookingController extends Controller
         }
 
         return view('guest.booking-detail', compact('booking'));
+    }
+
+    /**
+     * Cancel a spot booking made via the interactive map.
+     */
+    public function cancelSpot(int $id): RedirectResponse
+    {
+        $spotBooking = SpotBooking::where('user_id', Auth::id())->findOrFail($id);
+
+        if (in_array($spotBooking->status, ['Cancelled', 'Checked Out'], true)) {
+            return back()->with('error', 'Reservasi ini tidak dapat dibatalkan.');
+        }
+
+        $spotBooking->update(['status' => 'Cancelled']);
+
+        ActivityLog::log(
+            'Pembatalan Spot Booking',
+            "Pengguna " . Auth::user()->name . " membatalkan reservasi spot {$spotBooking->spot_code} ({$spotBooking->booking_code})."
+        );
+
+        return back()->with('success', "Reservasi tempat camping {$spotBooking->spot_code} ({$spotBooking->booking_code}) berhasil dibatalkan.");
     }
 
     /**

@@ -49,15 +49,41 @@
             <input type="checkbox" name="remember" class="w-4 h-4 rounded-sm border-gray-300 text-[#2D6A4F] focus:ring-[#2D6A4F]" checked>
             <span class="text-xs text-gray-600">Ingat saya</span>
         </label>
-        <a href="{{ route('guest.home') }}#kontak" class="text-xs font-bold text-[#1B4332] hover:underline">
+        <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-bold text-[#1B4332] hover:underline cursor-pointer">
             Lupa kata sandi?
-        </a>
+        </button>
     </div>
 
     <button type="submit" class="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#2D6A4F] hover:bg-[#1B4332] shadow-md transition duration-200 cursor-pointer mt-2">
         Masuk ke Akun
     </button>
 </form>
+
+<!-- Modal Lupa Kata Sandi -->
+<div id="forgot-password-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onclick="if(event.target === this) closeForgotPasswordModal()">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+            <h3 class="text-sm font-extrabold text-gray-900">Bantuan Reset Kata Sandi</h3>
+            <button type="button" onclick="closeForgotPasswordModal()" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <p class="text-xs text-gray-600 mt-3 leading-relaxed">
+            Untuk keamanan akun, silakan hubungi tim dukungan CampEase melalui WhatsApp atau halaman kontak untuk melakukan reset kata sandi Anda.
+        </p>
+        <div class="mt-5 flex flex-col gap-2">
+            <a href="https://wa.me/6281234567890?text=Halo%20Admin%20CampEase%2C%20saya%20butuh%20bantuan%20reset%20kata%20sandi%20akun." target="_blank" rel="noopener noreferrer"
+               class="w-full py-2.5 px-4 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-bold text-center transition flex items-center justify-center gap-2">
+                <i class="fa-brands fa-whatsapp text-sm"></i>
+                <span>Hubungi Admin via WhatsApp</span>
+            </a>
+            <a href="{{ route('guest.home') }}#kontak"
+               class="w-full py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold text-center transition">
+                Lihat Informasi Kontak
+            </a>
+        </div>
+    </div>
+</div>
 
 @push('scripts')
 <script>
@@ -73,6 +99,14 @@
             icon.classList.remove('fa-eye-slash');
             icon.classList.add('fa-eye');
         }
+    }
+
+    function openForgotPasswordModal() {
+        document.getElementById('forgot-password-modal').classList.remove('hidden');
+    }
+
+    function closeForgotPasswordModal() {
+        document.getElementById('forgot-password-modal').classList.add('hidden');
     }
 </script>
 @endpush

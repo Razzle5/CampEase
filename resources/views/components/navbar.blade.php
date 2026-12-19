@@ -15,7 +15,7 @@
                 <a href="{{ route('guest.home') }}" class="py-1 text-sm font-semibold transition {{ request()->routeIs('guest.home') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
                     Beranda
                 </a>
-                <a href="{{ route('guest.explore') }}" class="py-1 text-sm font-medium transition {{ request()->routeIs('guest.explore') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
+                <a href="{{ route('guest.booking') }}" class="py-1 text-sm font-medium transition {{ request()->routeIs('guest.explore') || request()->routeIs('guest.booking') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
                     Booking
                 </a>
                 <a href="{{ route('guest.about') }}" class="py-1 text-sm font-medium transition {{ request()->routeIs('guest.about') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
@@ -34,6 +34,11 @@
                         <span>Booking Saya</span>
                         @php
                             $activeCount = Auth::user()->bookings()->whereIn('booking_status', ['Pending', 'Menunggu Pembayaran', 'Menunggu Verifikasi', 'Confirmed', 'Checked In'])->count();
+                            if (\Illuminate\Support\Facades\Schema::hasTable('spot_bookings')) {
+                                $activeCount += \App\Models\SpotBooking::where('user_id', Auth::id())
+                                    ->whereIn('status', ['Pending', 'Confirmed', 'Checked In'])
+                                    ->count();
+                            }
                         @endphp
                         @if($activeCount > 0)
                             <span class="w-4 h-4 rounded-full bg-[#4ADE80] text-[#0A1F12] text-[10px] flex items-center justify-center font-bold">{{ $activeCount }}</span>
@@ -112,7 +117,7 @@
         <a href="{{ route('guest.home') }}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-white bg-white/10">
             Beranda
         </a>
-        <a href="{{ route('guest.explore') }}" class="block px-3 py-2 rounded-lg text-sm font-medium text-gray-200 hover:bg-white/10 hover:text-white">
+        <a href="{{ route('guest.booking') }}" class="block px-3 py-2 rounded-lg text-sm font-medium text-gray-200 hover:bg-white/10 hover:text-white">
             Booking
         </a>
         <a href="{{ route('guest.about') }}" class="block px-3 py-2 rounded-lg text-sm font-medium text-gray-200 hover:bg-white/10 hover:text-white">

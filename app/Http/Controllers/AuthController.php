@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,21 +38,31 @@ class AuthController extends Controller
 
         // Support login via Email or WhatsApp/Phone number
         $field = filter_var($loginValue, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
-        $user = User::where($field, $loginValue)->first();
 
-        if ($user && $user->status === 'inactive') {
+        try {
+            $user = User::where($field, $loginValue)->first();
+
+            if ($user && $user->status === 'inactive') {
+                return back()->withInput($request->only('email', 'remember'))
+                    ->with('error', 'Akun Anda dinonaktifkan oleh administrator. Silakan hubungi layanan bantuan.');
+            }
+
+            if (Auth::attempt([$field => $loginValue, 'password' => $credentials['password']], $remember)) {
+                $request->session()->regenerate();
+
+                $loggedInUser = Auth::user();
+                try {
+                    ActivityLog::log('Login Akun', "Pengguna {$loggedInUser->name} ({$loggedInUser->email}) berhasil login ke sistem.");
+                } catch (\Throwable $e) {
+                    // Ignore activity log failure
+                }
+
+                return $this->redirectBasedOnRole($loggedInUser)
+                    ->with('success', "Selamat datang kembali, {$loggedInUser->name}!");
+            }
+        } catch (QueryException $e) {
             return back()->withInput($request->only('email', 'remember'))
-                ->with('error', 'Akun Anda dinonaktifkan oleh administrator. Silakan hubungi layanan bantuan.');
-        }
-
-        if (Auth::attempt([$field => $loginValue, 'password' => $credentials['password']], $remember)) {
-            $request->session()->regenerate();
-
-            $loggedInUser = Auth::user();
-            ActivityLog::log('Login Akun', "Pengguna {$loggedInUser->name} ({$loggedInUser->email}) berhasil login ke sistem.");
-
-            return $this->redirectBasedOnRole($loggedInUser)
-                ->with('success', "Selamat datang kembali, {$loggedInUser->name}!");
+                ->with('error', 'Koneksi database belum aktif. Pastikan layanan MySQL sedang berjalan.');
         }
 
         return back()->withInput($request->only('email', 'remember'))
@@ -75,6 +86,7 @@ class AuthController extends Controller
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'confirmed', Password::min(6)],
+            'terms' => ['accepted'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
@@ -83,25 +95,35 @@ class AuthController extends Controller
             'password.required' => 'Password wajib diisi.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
             'password.min' => 'Password minimal harus 6 karakter.',
+            'terms.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan Sewa.',
         ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'address' => $validated['address'] ?? null,
-            'role' => 'user',
-            'status' => 'active',
-            'password' => Hash::make($validated['password']),
-        ]);
+        try {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'],
+                'address' => $validated['address'] ?? null,
+                'role' => 'user',
+                'status' => 'active',
+                'password' => Hash::make($validated['password']),
+            ]);
 
-        Auth::login($user);
-        $request->session()->regenerate();
+            Auth::login($user);
+            $request->session()->regenerate();
 
-        ActivityLog::log('Pendaftaran Pengguna', "Pengguna baru terdaftar: {$user->name} ({$user->email})");
+            try {
+                ActivityLog::log('Pendaftaran Pengguna', "Pengguna baru terdaftar: {$user->name} ({$user->email})");
+            } catch (\Throwable $e) {
+                // Ignore activity log failure
+            }
 
-        return redirect()->route('guest.home')
-            ->with('success', 'Akun Anda berhasil didaftarkan! Selamat menjelajah akomodasi CampEase.');
+            return redirect()->route('guest.home')
+                ->with('success', 'Akun Anda berhasil didaftarkan! Selamat menjelajah akomodasi CampEase.');
+        } catch (QueryException $e) {
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->with('error', 'Koneksi database belum aktif. Pastikan layanan MySQL sedang berjalan.');
+        }
     }
 
     public function logout(Request $request): RedirectResponse
