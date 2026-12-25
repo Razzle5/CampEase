@@ -7,11 +7,16 @@ use App\Models\AccommodationCategory;
 use App\Models\AccommodationImage;
 use App\Models\ActivityLog;
 use App\Models\Booking;
+use App\Models\CampingSpot;
+use App\Models\Equipment;
+use App\Models\EquipmentRental;
 use App\Models\ExtensionRequest;
 use App\Models\Facility;
 use App\Models\Location;
 use App\Models\Payment;
+use App\Models\RentalFine;
 use App\Models\Review;
+use App\Models\SpotBooking;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -25,13 +30,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Users
+        $adminPassword = env('ADMIN_DEFAULT_PASSWORD', 'password');
         $admin = User::firstOrCreate(['email' => 'admin@campease.com'], [
             'name' => 'Admin CampEase',
             'phone' => '081234567890',
             'address' => 'Jl. Pinus Bukit No. 1, Lembang, Bandung',
             'role' => 'admin',
             'status' => 'active',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($adminPassword),
         ]);
 
         $staff = User::firstOrCreate(['email' => 'petugas@campease.com'], [
@@ -318,7 +324,7 @@ class DatabaseSeeder extends Seeder
             $accModels[] = $model;
 
             // attach facilities
-            $model->facilities()->attach(array_map(fn($idx) => $facilityModels[$idx]->id, $facIds));
+            $model->facilities()->attach(array_map(fn ($idx) => $facilityModels[$idx]->id, $facIds));
 
             // primary image
             AccommodationImage::create([
@@ -490,6 +496,200 @@ class DatabaseSeeder extends Seeder
             'description' => 'Memverifikasi pembayaran sebesar Rp 1.700.000 untuk booking CE-202611-001.',
             'ip_address' => '127.0.0.1',
             'created_at' => Carbon::now()->subHours(2),
+        ]);
+
+        // 8. Warehouse Equipments (Gudang Admin)
+        $equipmentsData = [
+            [
+                'code' => 'EQ-01',
+                'slug' => 'tenda-camping-dome-4',
+                'name' => 'Tenda Camping Dome 4 Orang',
+                'category' => 'Tenda & Shelter',
+                'specs' => 'Tahan Air • Mudah Dipasang • Ringan',
+                'price_per_day' => 100000,
+                'total_stock' => 25,
+                'rented_stock' => 6,
+                'damaged_stock' => 1,
+                'damage_notes' => '1 unit resleting pintu depan perlu perbaikan',
+                'image' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
+            ],
+            [
+                'code' => 'EQ-02',
+                'slug' => 'sleeping-bag-polar',
+                'name' => 'Sleeping Bag Polar Thermal',
+                'category' => 'Alat Tidur',
+                'specs' => 'Hangat • Ringan • Anti Lembab',
+                'price_per_day' => 35000,
+                'total_stock' => 40,
+                'rented_stock' => 9,
+                'damaged_stock' => 1,
+                'damage_notes' => '1 unit jahitan dalam lepas',
+                'image' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=400&q=80',
+            ],
+            [
+                'code' => 'EQ-03',
+                'slug' => 'kompor-camping-lipat',
+                'name' => 'Kompor Camping Lipat Windproof',
+                'category' => 'Masak & Logistik',
+                'specs' => 'Tahan Air • Mudah Dipasang • Ringan',
+                'price_per_day' => 35000,
+                'total_stock' => 20,
+                'rented_stock' => 5,
+                'damaged_stock' => 1,
+                'damage_notes' => '1 unit pemantik piezo macet',
+                'image' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=400&q=80',
+            ],
+            [
+                'code' => 'EQ-04',
+                'slug' => 'matras-camping-foil',
+                'name' => 'Matras Camping Foil & Angin',
+                'category' => 'Alat Tidur',
+                'specs' => 'Tahan Air • Empuk • Ringan',
+                'price_per_day' => 25000,
+                'total_stock' => 30,
+                'rented_stock' => 5,
+                'damaged_stock' => 0,
+                'image' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=400&q=80',
+            ],
+            [
+                'code' => 'EQ-05',
+                'slug' => 'meja-lipat-camping',
+                'name' => 'Meja Lipat Camping',
+                'category' => 'Masak & Logistik',
+                'specs' => 'Kokoh • Lipat Ringkas • Ringan',
+                'price_per_day' => 50000,
+                'total_stock' => 20,
+                'rented_stock' => 3,
+                'damaged_stock' => 0,
+                'image' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=400&q=80',
+            ],
+            [
+                'code' => 'EQ-06',
+                'slug' => 'nesting-cooking-set',
+                'name' => 'Nesting Cooking Set & Lentera LED',
+                'category' => 'Penerangan',
+                'specs' => 'Anti Lengket • Kompak • Hemat Daya',
+                'price_per_day' => 45000,
+                'total_stock' => 35,
+                'rented_stock' => 7,
+                'damaged_stock' => 0,
+                'image' => 'https://images.unsplash.com/photo-1525811902-f2342640856e?auto=format&fit=crop&w=400&q=80',
+            ],
+        ];
+
+        foreach ($equipmentsData as $eq) {
+            Equipment::firstOrCreate(['code' => $eq['code']], $eq);
+        }
+
+        // 9. Camping Spots (25 kavling across Areas A - E)
+        $areasMeta = [
+            'A' => ['name' => 'Area Camping A', 'subtitle' => 'Sunrise Ridge & Lake East', 'price' => 150000, 'coords' => [[73.2, 18.0], [77.5, 18.0], [81.8, 18.0], [75.3, 24.5], [79.7, 24.5]]],
+            'B' => ['name' => 'Area Camping B', 'subtitle' => 'Pine Forest North', 'price' => 125000, 'coords' => [[27.5, 15.5], [32.0, 15.5], [36.2, 15.5], [29.8, 21.5], [34.2, 21.5]]],
+            'C' => ['name' => 'Area Camping C', 'subtitle' => 'Lakeside Shore', 'price' => 135000, 'coords' => [[68.2, 47.0], [72.5, 47.0], [76.8, 47.0], [70.3, 53.2], [74.7, 53.2]]],
+            'D' => ['name' => 'Area Camping D', 'subtitle' => 'Creek & Bridge Valley', 'price' => 120000, 'coords' => [[17.0, 38.2], [21.4, 38.2], [25.7, 38.2], [19.2, 44.2], [23.6, 44.2]]],
+            'E' => ['name' => 'Area Camping E', 'subtitle' => 'Basecamp & Coastal Breeze', 'price' => 100000, 'coords' => [[54.8, 64.5], [59.1, 64.5], [63.4, 64.5], [57.0, 70.5], [61.3, 70.5]]],
+        ];
+
+        $spotStatuses = [
+            'A-001' => ['status' => 'occupied', 'guest' => 'Nadia Putri'],
+            'A-004' => ['status' => 'maintenance', 'guest' => null],
+            'C-002' => ['status' => 'occupied', 'guest' => 'Doni'],
+            'E-003' => ['status' => 'occupied', 'guest' => 'Andi'],
+            'E-005' => ['status' => 'occupied', 'guest' => 'Siti Rahma'],
+        ];
+
+        foreach ($areasMeta as $areaCode => $meta) {
+            foreach ($meta['coords'] as $index => $coord) {
+                $num = str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT);
+                $spotCode = "{$areaCode}-{$num}";
+                $override = $spotStatuses[$spotCode] ?? ['status' => 'available', 'guest' => null];
+
+                CampingSpot::firstOrCreate(['code' => $spotCode], [
+                    'area_code' => $areaCode,
+                    'area_name' => $meta['name'],
+                    'area_subtitle' => $meta['subtitle'],
+                    'price_per_night' => $meta['price'],
+                    'status' => $override['status'],
+                    'current_guest_name' => $override['guest'],
+                    'pos_x' => $coord[0],
+                    'pos_y' => $coord[1],
+                ]);
+            }
+        }
+
+        // 10. Sample Equipment Rentals & Spot Bookings
+        $rentalSample = EquipmentRental::firstOrCreate(['rental_code' => 'CE-24106'], [
+            'user_id' => $user1->id,
+            'zone_code' => 'E-002',
+            'zone_price_per_night' => 100000,
+            'guest_count' => 2,
+            'guest_fee_per_person' => 20000,
+            'duration_nights' => 1,
+            'customer_name' => 'Raka Pratama',
+            'whatsapp_number' => '08123456789',
+            'pickup_date' => Carbon::today()->format('Y-m-d'),
+            'return_date' => Carbon::tomorrow()->format('Y-m-d'),
+            'pickup_method' => 'basecamp',
+            'delivery_fee' => 0,
+            'items' => [
+                ['id' => 'tenda-camping-dome-4', 'name' => 'Tenda Dome 4P', 'price' => 100000, 'qty' => 2],
+                ['id' => 'kompor-camping-lipat', 'name' => 'Kompor', 'price' => 50000, 'qty' => 1],
+            ],
+            'equipment_subtotal' => 250000,
+            'zone_total' => 0,
+            'grand_total' => 250000,
+            'status' => 'Pending',
+        ]);
+
+        $spotSample = SpotBooking::firstOrCreate(['booking_code' => 'CE-24105'], [
+            'user_id' => $user2->id,
+            'area_code' => 'E',
+            'spot_code' => 'E-005',
+            'check_in' => Carbon::today()->format('Y-m-d'),
+            'check_out' => Carbon::tomorrow()->format('Y-m-d'),
+            'duration_nights' => 1,
+            'customer_name' => 'Siti Rahma',
+            'whatsapp_number' => '08571234567',
+            'guest_count' => 2,
+            'spot_price_per_night' => 100000,
+            'guest_fee_per_person' => 20000,
+            'total_price' => 350000,
+            'status' => 'Checked In',
+        ]);
+
+        // 11. Sample Rental Fines
+        RentalFine::firstOrCreate(['fine_code' => 'FN-101'], [
+            'order_type' => 'rental',
+            'order_id' => $rentalSample->id,
+            'order_code' => 'CE-24102',
+            'customer_name' => 'Andi Wijaya',
+            'whatsapp_number' => '081211223344',
+            'item_summary' => '1x Tenda Dome 4 Orang',
+            'late_days' => 2,
+            'late_fee' => 100000,
+            'condition_status' => 'Lengkap & Bagus',
+            'damage_fee' => 0,
+            'total_fine' => 100000,
+            'reason' => 'Keterlambatan 2 Hari',
+            'status' => 'unpaid',
+            'inspected_by' => $admin->id,
+        ]);
+
+        RentalFine::firstOrCreate(['fine_code' => 'FN-102'], [
+            'order_type' => 'spot',
+            'order_id' => $spotSample->id,
+            'order_code' => 'CE-24101',
+            'customer_name' => 'Riko Simanjuntak',
+            'whatsapp_number' => '081355667788',
+            'item_summary' => 'Kompor Windproof + Sleeping Bag',
+            'late_days' => 0,
+            'late_fee' => 0,
+            'condition_status' => 'Rusak Berat',
+            'damage_fee' => 150000,
+            'total_fine' => 150000,
+            'reason' => 'Kerusakan Alat',
+            'status' => 'unpaid',
+            'inspected_by' => $admin->id,
         ]);
     }
 }

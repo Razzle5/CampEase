@@ -1,202 +1,230 @@
 @extends('layouts.admin')
 
-@section('title', 'Laporan Statistik & Pendapatan - Admin CampEase')
-@section('page_title', 'Laporan Statistik & Pendapatan')
-@section('page_subtitle', 'Analisis komprehensif pemesanan, pendapatan keuangan, dan tingkat okupansi lapangan')
+@section('title', 'Laporan Finansial & Analytics - CampEase')
+@section('page_title', 'Laporan Finansial & Analytics')
+
+@section('header_badge')
+    <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#d1fae5] border border-[#a7f3d0] text-[#047857] text-xs font-bold">
+        Live System
+    </span>
+@endsection
+
+@section('header_actions')
+    <a href="{{ route('guest.home') }}" target="_blank" rel="noopener noreferrer"
+        class="hidden md:inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[12px] bg-gradient-to-b from-[#f59e0b] to-[#d97706] hover:from-[#d97706] hover:to-[#b45309] text-white text-sm font-bold shadow-xs transition">
+        <i class="fa-solid fa-bolt text-xs" aria-hidden="true"></i>
+        <span>Simulasi Customer</span>
+    </a>
+@endsection
 
 @section('content')
-<!-- DATE FILTER & EXPORT HEADER -->
-<div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <form action="{{ route('admin.reports.index') }}" method="GET" class="flex flex-wrap items-center gap-3">
-        <div>
-            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Dari Tanggal</label>
-            <input type="date" name="start_date" value="{{ $startDate }}" class="py-2 px-3 text-xs rounded-xl border border-gray-200 text-gray-800 bg-gray-50 font-semibold outline-hidden">
+    <!-- Card 1: Generator & Filter Laporan Finansial -->
+    <section class="bg-white border border-[#eaf0ec] rounded-[24px] p-6 shadow-[0_4px_20px_rgba(10,59,41,0.07)] mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#f1f5f9] mb-5">
+            <h2 class="text-[18px] font-bold text-[#0f172a] tracking-tight">Generator &amp; Filter Laporan Finansial</h2>
+            <div class="flex flex-wrap items-center gap-2.5 print:hidden">
+                <button type="button" onclick="window.print()"
+                    class="min-h-[38px] px-4 rounded-[10px] bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-bold inline-flex items-center gap-2 transition">
+                    <i class="fa-solid fa-print" aria-hidden="true"></i>
+                    <span>Cetak / Print PDF</span>
+                </button>
+                <a href="{{ route('admin.reports.export-csv', request()->query()) }}"
+                    class="min-h-[38px] px-4 rounded-[10px] bg-[#0f6b4a] hover:bg-[#0b5239] text-white text-xs font-bold inline-flex items-center gap-2 transition">
+                    <i class="fa-regular fa-file-excel" aria-hidden="true"></i>
+                    <span>Unduh CSV</span>
+                </a>
+            </div>
         </div>
-        <div>
-            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Sampai Tanggal</label>
-            <input type="date" name="end_date" value="{{ $endDate }}" class="py-2 px-3 text-xs rounded-xl border border-gray-200 text-gray-800 bg-gray-50 font-semibold outline-hidden">
-        </div>
-        <div class="flex items-end pt-5">
-            <button type="submit" class="py-2 px-4 rounded-xl bg-[#234B36] text-white text-xs font-bold hover:bg-[#163A2B] transition flex items-center gap-1.5">
-                <i class="fa-solid fa-filter text-xs"></i>
-                <span>Terapkan Rentang</span>
+
+        <form action="{{ route('admin.reports.index') }}" method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end print:hidden">
+            @if($search)
+                <input type="hidden" name="q" value="{{ $search }}">
+            @endif
+
+            <div>
+                <label for="report-period" class="block text-[13px] font-bold text-[#0f172a] mb-1.5">Rentang Periode</label>
+                <select id="report-period" name="period"
+                    class="w-full h-[44px] px-3.5 rounded-[10px] bg-[#f8fafc] border border-[#e2e8f0] text-sm font-medium text-[#1e293b]">
+                    <option value="this_month" {{ $period === 'this_month' ? 'selected' : '' }}>Bulan Ini ({{ now()->isoFormat('MMMM YYYY') }})</option>
+                    <option value="7_days" {{ $period === '7_days' ? 'selected' : '' }}>7 Hari Terakhir</option>
+                    <option value="last_month" {{ $period === 'last_month' ? 'selected' : '' }}>Bulan Lalu ({{ now()->subMonthNoOverflow()->isoFormat('MMMM YYYY') }})</option>
+                    <option value="all_time" {{ $period === 'all_time' ? 'selected' : '' }}>Semua Periode</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="report-type" class="block text-[13px] font-bold text-[#0f172a] mb-1.5">Jenis Laporan</label>
+                <select id="report-type" name="type"
+                    class="w-full h-[44px] px-3.5 rounded-[10px] bg-[#f8fafc] border border-[#e2e8f0] text-sm font-medium text-[#1e293b]">
+                    <option value="all" {{ $reportType === 'all' ? 'selected' : '' }}>Semua Pendapatan &amp; Denda</option>
+                    <option value="glamping" {{ $reportType === 'glamping' ? 'selected' : '' }}>Booking Glamping</option>
+                    <option value="rental" {{ $reportType === 'rental' ? 'selected' : '' }}>Sewa Alat</option>
+                    <option value="fine" {{ $reportType === 'fine' ? 'selected' : '' }}>Penerimaan Denda</option>
+                </select>
+            </div>
+
+            <button type="submit"
+                class="h-[44px] px-5 rounded-[12px] bg-[#2d6a4f] hover:bg-[#1f5c43] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-filter text-xs" aria-hidden="true"></i>
+                <span>Terapkan Filter Laporan</span>
             </button>
-        </div>
-    </form>
+        </form>
+    </section>
 
-    <div class="flex items-center gap-2 pt-2 lg:pt-0">
-        <a href="{{ route('admin.reports.export-csv', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
-           class="py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition flex items-center gap-2 shadow-xs">
-            <i class="fa-solid fa-file-csv text-sm"></i>
-            <span>Export CSV / Excel</span>
-        </a>
-        <button type="button" onclick="window.print()" class="py-2 px-4 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition flex items-center gap-1.5 shadow-2xs">
-            <i class="fa-solid fa-print"></i>
-            <span>Cetak Laporan</span>
-        </button>
-    </div>
-</div>
+    <!-- Row 2: Distribusi Sumber Pendapatan + Ringkasan Angka Audit Laporan -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+        <!-- Donut Chart Card -->
+        <div class="lg:col-span-5 bg-white border border-[#eaf0ec] rounded-[24px] p-6 shadow-[0_4px_20px_rgba(10,59,41,0.07)] flex flex-col justify-between">
+            <h2 class="text-[16px] font-bold text-[#0f172a] tracking-tight mb-4">Distribusi Sumber Pendapatan</h2>
 
-<!-- KEY METRIC SUMMARY CARDS -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs flex items-center justify-between">
-        <div>
-            <span class="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Pendapatan</span>
-            <span class="text-2xl font-black text-[#163A2B] mt-1 block">Rp {{ number_format($totalRevenue, 0, ',', '.') }}</span>
-            <span class="text-[10px] text-emerald-600 font-semibold">Pada periode terpilih</span>
-        </div>
-        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#234B36] flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-sack-dollar"></i>
-        </div>
-    </div>
+            @if($summary['gross_total'] <= 0)
+                <div class="h-[200px] flex flex-col items-center justify-center text-center rounded-2xl bg-[#f8fafc] border border-dashed border-[#cbd5e1] p-6">
+                    <p class="text-sm font-bold text-[#0f172a]">Belum ada pemasukan di periode ini</p>
+                    <p class="text-xs text-[#64748b] mt-1">Grafik distribusi akan muncul setelah transaksi terverifikasi.</p>
+                </div>
+            @else
+                <div class="relative h-[185px] w-full flex items-center justify-center">
+                    <canvas id="incomeDistributionChart" aria-label="Diagram donat distribusi sumber pendapatan"></canvas>
+                </div>
+            @endif
 
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs flex items-center justify-between">
-        <div>
-            <span class="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Volume Booking</span>
-            <span class="text-2xl font-black text-gray-900 mt-1 block">{{ $totalBookings }}</span>
-            <span class="text-[10px] text-blue-600 font-semibold">Reservasi masuk</span>
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#475569]">
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-7 h-2.5 rounded-xs bg-[#2d6a4f]" aria-hidden="true"></span>
+                    Booking Glamping
+                </span>
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-7 h-2.5 rounded-xs bg-[#f59e0b]" aria-hidden="true"></span>
+                    Sewa Alat
+                </span>
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-7 h-2.5 rounded-xs bg-[#f43f5e]" aria-hidden="true"></span>
+                    Penerimaan Denda
+                </span>
+            </div>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-calendar-check"></i>
-        </div>
-    </div>
 
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs flex items-center justify-between">
-        <div>
-            <span class="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Tamu Dilayani</span>
-            <span class="text-2xl font-black text-gray-900 mt-1 block">{{ $totalGuests }}</span>
-            <span class="text-[10px] text-purple-600 font-semibold">Total orang menginap</span>
-        </div>
-        <div class="w-12 h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-person-shelter"></i>
-        </div>
-    </div>
+        <!-- Audit Summary 2x2 -->
+        <div class="lg:col-span-7 bg-white border border-[#eaf0ec] rounded-[24px] p-6 shadow-[0_4px_20px_rgba(10,59,41,0.07)]">
+            <h2 class="text-[16px] font-bold text-[#0f172a] tracking-tight pb-3.5 border-b border-[#f1f5f9] mb-4">
+                Ringkasan Angka Audit Laporan
+            </h2>
 
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs flex items-center justify-between">
-        <div>
-            <span class="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Tingkat Okupansi</span>
-            <span class="text-2xl font-black text-emerald-800 mt-1 block">{{ $occupancyRate }}%</span>
-            <span class="text-[10px] text-amber-600 font-semibold">Rasio unit terpakai</span>
-        </div>
-        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-chart-pie"></i>
-        </div>
-    </div>
-</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="rounded-[14px] bg-[#ecfdf5] border border-[#a7f3d0] px-5 py-4">
+                    <p class="text-[13px] font-medium text-[#475569]">Total Pendapatan Kotor</p>
+                    <p class="text-[24px] font-extrabold text-[#047857] mt-1 tracking-tight">
+                        Rp {{ number_format($summary['gross_total'], 0, ',', '.') }}
+                    </p>
+                </div>
 
-<!-- BREAKDOWNS (LOCATION & CATEGORY) -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-    <!-- Location Performance -->
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs">
-        <h3 class="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <i class="fa-solid fa-map-pin text-[#234B36]"></i>
-            <span>Performa Kawasan Wisata Terpopuler</span>
-        </h3>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
-                    <tr>
-                        <th class="py-2.5 px-4">Nama Kawasan</th>
-                        <th class="py-2.5 px-4 text-center">Jumlah Booking</th>
-                        <th class="py-2.5 px-4 text-right">Pendapatan</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @foreach($locations as $loc)
-                        <tr class="hover:bg-gray-50/50">
-                            <td class="py-3 px-4 font-bold text-gray-800">{{ $loc['name'] }}</td>
-                            <td class="py-3 px-4 text-center font-semibold text-gray-700">{{ $loc['count'] }}</td>
-                            <td class="py-3 px-4 text-right font-black text-[#234B36]">
-                                Rp {{ number_format($loc['revenue'], 0, ',', '.') }}
-                            </td>
+                <div class="rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] px-5 py-4">
+                    <p class="text-[13px] font-medium text-[#475569]">Pendapatan Glamping</p>
+                    <p class="text-[24px] font-extrabold text-[#1d4ed8] mt-1 tracking-tight">
+                        Rp {{ number_format($summary['glamping_total'], 0, ',', '.') }}
+                    </p>
+                </div>
+
+                <div class="rounded-[14px] bg-[#fffbeb] border border-[#fde68a] px-5 py-4">
+                    <p class="text-[13px] font-medium text-[#475569]">Pendapatan Sewa Alat</p>
+                    <p class="text-[24px] font-extrabold text-[#92400e] mt-1 tracking-tight">
+                        Rp {{ number_format($summary['rental_total'], 0, ',', '.') }}
+                    </p>
+                </div>
+
+                <div class="rounded-[14px] bg-[#fff1f2] border border-[#fecdd3] px-5 py-4">
+                    <p class="text-[13px] font-medium text-[#475569]">Penerimaan Denda</p>
+                    <p class="text-[24px] font-extrabold text-[#be123c] mt-1 tracking-tight">
+                        Rp {{ number_format($summary['fine_total'], 0, ',', '.') }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Row 3: Detail Rincian Log Transaksi Laporan -->
+    <section class="bg-white border border-[#eaf0ec] rounded-[24px] shadow-[0_4px_20px_rgba(10,59,41,0.07)] overflow-hidden">
+        <div class="bg-[#f8fafc] px-6 py-3.5 border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-[13px] font-bold uppercase tracking-[0.04em] text-[#0f172a]">
+                Detail Rincian Log Transaksi Laporan
+            </h2>
+            <span class="text-xs font-semibold text-[#475569]">Total {{ $rows->count() }} Baris Record Data</span>
+        </div>
+
+        @if($rows->isEmpty())
+            <div class="p-10 text-center">
+                <p class="text-base font-bold text-[#0f172a]">Tidak ada catatan transaksi untuk filter ini</p>
+                <p class="text-sm text-[#64748b] mt-1">Ubah rentang periode atau pilih "Semua Pendapatan &amp; Denda".</p>
+            </div>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                    <thead class="bg-[#eef2f7] border-b border-[#e2e8f0]">
+                        <tr class="text-[11px] font-bold uppercase tracking-[0.02em] text-[#475569]">
+                            <th class="py-3.5 px-6">Tanggal</th>
+                            <th class="py-3.5 px-4">Kode Ref</th>
+                            <th class="py-3.5 px-4">Kategori Laporan</th>
+                            <th class="py-3.5 px-4">Keterangan</th>
+                            <th class="py-3.5 px-6 text-right">Jumlah Biaya</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Category Performance -->
-    <div class="bg-white p-6 rounded-3xl border border-gray-100 shadow-xs">
-        <h3 class="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <i class="fa-solid fa-campground text-[#234B36]"></i>
-            <span>Performa Jenis Akomodasi</span>
-        </h3>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
-                    <tr>
-                        <th class="py-2.5 px-4">Kategori</th>
-                        <th class="py-2.5 px-4 text-center">Jumlah Booking</th>
-                        <th class="py-2.5 px-4 text-right">Pendapatan</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @foreach($categories as $cat)
-                        <tr class="hover:bg-gray-50/50">
-                            <td class="py-3 px-4 font-bold text-gray-800">{{ $cat['name'] }}</td>
-                            <td class="py-3 px-4 text-center font-semibold text-gray-700">{{ $cat['count'] }}</td>
-                            <td class="py-3 px-4 text-right font-black text-[#234B36]">
-                                Rp {{ number_format($cat['revenue'], 0, ',', '.') }}
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- DETAILED BOOKINGS RECORD TABLE -->
-<div class="bg-white rounded-3xl border border-gray-100 shadow-xs overflow-hidden">
-    <div class="p-6 border-b border-gray-100 flex items-center justify-between">
-        <div>
-            <h3 class="text-base font-bold text-gray-900">Rincian Data Reservasi Periode Ini</h3>
-            <p class="text-xs text-gray-500">{{ \Carbon\Carbon::parse($startDate)->format('d M Y') }} s/d {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</p>
-        </div>
-    </div>
-
-    <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-            <thead class="bg-gray-50/70 text-gray-500 font-bold uppercase text-[10px] border-b border-gray-100">
-                <tr>
-                    <th class="py-3 px-6">Kode Booking</th>
-                    <th class="py-3 px-6">Nama Pengunjung</th>
-                    <th class="py-3 px-6">Akomodasi & Kawasan</th>
-                    <th class="py-3 px-6">Jadwal Menginap</th>
-                    <th class="py-3 px-6">Status Booking</th>
-                    <th class="py-3 px-6">Status Pembayaran</th>
-                    <th class="py-3 px-6 text-right">Total Biaya</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-                @forelse($bookings as $b)
-                    <tr class="hover:bg-gray-50/50 transition">
-                        <td class="py-4 px-6 font-mono font-bold text-gray-900">{{ $b->booking_code }}</td>
-                        <td class="py-4 px-6">{{ $b->user->name ?? '-' }}</td>
-                        <td class="py-4 px-6">{{ $b->accommodation->name ?? '-' }} ({{ $b->accommodation->location->name ?? '-' }})</td>
-                        <td class="py-4 px-6">{{ $b->check_in->format('d/m/Y') }} &rarr; {{ $b->check_out->format('d/m/Y') }} ({{ $b->nights_count }} Malam)</td>
-                        <td class="py-4 px-6">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $b->status_badge_class }}">
-                                {{ $b->booking_status }}
-                            </span>
-                        </td>
-                        <td class="py-4 px-6">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $b->payment->status_badge_class ?? 'bg-gray-100' }}">
-                                {{ $b->payment->payment_status ?? 'Unpaid' }}
-                            </span>
-                        </td>
-                        <td class="py-4 px-6 text-right font-black text-[#234B36]">
-                            Rp {{ number_format($b->total_price, 0, ',', '.') }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="py-8 text-center text-gray-400 text-xs">Tidak ada data reservasi pada rentang tanggal ini.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
+                    </thead>
+                    <tbody class="divide-y divide-[#f1f5f9] text-[13px]">
+                        @foreach($rows as $row)
+                            <tr class="hover:bg-[#f8fafc] transition">
+                                <td class="py-3.5 px-6 font-medium text-[#1e293b] whitespace-nowrap">{{ $row['date'] }}</td>
+                                <td class="py-3.5 px-4 font-bold text-[#0f172a] whitespace-nowrap">{{ $row['code'] }}</td>
+                                <td class="py-3.5 px-4 font-semibold text-[#2d6a4f] whitespace-nowrap">{{ $row['category'] }}</td>
+                                <td class="py-3.5 px-4 text-[#475569]">{{ $row['description'] }}</td>
+                                <td class="py-3.5 px-6 text-right font-bold text-[#0f172a] whitespace-nowrap">
+                                    Rp {{ number_format($row['amount'], 0, ',', '.') }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const canvas = document.getElementById('incomeDistributionChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        const glamping = {{ (float) $summary['glamping_total'] }};
+        const rental = {{ (float) $summary['rental_total'] }};
+        const fine = {{ (float) $summary['fine_total'] }};
+
+        if ((glamping + rental + fine) <= 0) return;
+
+        new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Booking Glamping', 'Sewa Alat', 'Penerimaan Denda'],
+                datasets: [{
+                    data: [glamping, rental, fine],
+                    backgroundColor: ['#2d6a4f', '#f59e0b', '#f43f5e'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '56%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.label}: Rp ${Number(ctx.parsed || 0).toLocaleString('id-ID')}`
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+@endpush

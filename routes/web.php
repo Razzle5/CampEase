@@ -7,9 +7,12 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FacilityController as AdminFacilityController;
 use App\Http\Controllers\Admin\LocationController as AdminLocationController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\PlotController as AdminPlotController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\StaffController as AdminStaffController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\WarehouseController as AdminWarehouseController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\HomeController;
@@ -49,9 +52,13 @@ Route::middleware('auth')->group(function () {
 */
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password/send-otp', [AuthController::class, 'sendResetOtp'])->name('password.send-otp');
+    Route::get('/reset-password/verify', [AuthController::class, 'showVerifyOtpForm'])->name('password.verify-form');
+    Route::post('/reset-password/verify', [AuthController::class, 'resetPasswordWithOtp'])->name('password.reset-otp');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
@@ -111,6 +118,24 @@ Route::middleware(['auth', 'role:staff,admin'])->prefix('staff')->name('staff.')
 */
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // Pesanan, Denda & Pelanggan (Figma: Pesanan Admin + Modal Inspeksi)
+    Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::post('/orders/{type}/{id}/verify', [AdminOrderController::class, 'verifyPayment'])->name('orders.verify');
+    Route::post('/orders/{type}/{id}/return', [AdminOrderController::class, 'processReturn'])->name('orders.return');
+    Route::post('/fines/{id}/settle', [AdminOrderController::class, 'settleFine'])->name('fines.settle');
+
+    // Denah & Area Camping (Figma: Denah Admin / Booking)
+    Route::get('/plots', [AdminPlotController::class, 'index'])->name('plots.index');
+    Route::put('/plots/{id}', [AdminPlotController::class, 'update'])->name('plots.update');
+    Route::post('/plots/{id}/book', [AdminPlotController::class, 'directBooking'])->name('plots.book');
+
+    // Gudang & Inventaris Peralatan (Figma: Gudang Admin / Barang)
+    Route::get('/warehouse', [AdminWarehouseController::class, 'index'])->name('warehouse.index');
+    Route::post('/warehouse', [AdminWarehouseController::class, 'store'])->name('warehouse.store');
+    Route::post('/warehouse/{id}/adjust-stock', [AdminWarehouseController::class, 'adjustStock'])->name('warehouse.adjust-stock');
+    Route::post('/warehouse/{id}/report-damage', [AdminWarehouseController::class, 'reportDamage'])->name('warehouse.report-damage');
+    Route::post('/warehouse/{id}/resolve-damage', [AdminWarehouseController::class, 'resolveDamage'])->name('warehouse.resolve-damage');
 
     Route::resource('locations', AdminLocationController::class);
     Route::resource('categories', AdminCategoryController::class);

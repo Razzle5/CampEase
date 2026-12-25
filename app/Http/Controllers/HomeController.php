@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Accommodation;
-use App\Models\AccommodationCategory;
 use App\Models\Booking;
+use App\Models\CampingSpot;
+use App\Models\Equipment;
 use App\Models\EquipmentRental;
-use App\Models\Facility;
 use App\Models\Location;
-use App\Models\Review;
 use App\Models\SpotBooking;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +26,30 @@ class HomeController extends Controller
      */
     private function getEquipmentCatalog(): array
     {
+        try {
+            if (Schema::hasTable('equipments') && Equipment::where('is_active', true)->exists()) {
+                return Equipment::where('is_active', true)
+                    ->orderBy('code')
+                    ->get()
+                    ->map(fn (Equipment $eq) => [
+                        'id' => $eq->slug,
+                        'name' => $eq->name,
+                        'category' => $eq->category,
+                        'specs' => $eq->specs ?? 'Tahan Air • Mudah Dipasang • Ringan',
+                        'rating' => 4.8,
+                        'reviews_count' => 128,
+                        'price' => (int) $eq->price_per_day,
+                        'cart_price' => (int) $eq->price_per_day,
+                        'stock_ready' => $eq->ready_stock,
+                        'image' => $eq->image ?: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
+                        'icon_type' => 'tent',
+                    ])
+                    ->all();
+            }
+        } catch (\Throwable $e) {
+            // Fall back to default static catalog when DB is offline
+        }
+
         return [
             [
                 'id' => 'kompor-camping-lipat',
@@ -154,7 +177,7 @@ class HomeController extends Controller
         ]);
 
         $rawItems = json_decode($validated['items_json'], true);
-        if (!is_array($rawItems) || count($rawItems) === 0) {
+        if (! is_array($rawItems) || count($rawItems) === 0) {
             return back()->withInput()->with('error', 'Silakan pilih minimal 1 peralatan camping terlebih dahulu.');
         }
 
@@ -195,7 +218,7 @@ class HomeController extends Controller
         $deliveryFee = $validated['pickup_method'] === 'delivery' ? 25000 : 0;
         $grandTotal = $zoneTotal + $equipmentSubtotal + $deliveryFee;
 
-        $rentalCode = 'RNT-' . strtoupper(Str::random(6));
+        $rentalCode = 'RNT-'.strtoupper(Str::random(6));
 
         try {
             if (Schema::hasTable('equipment_rentals')) {
@@ -323,17 +346,25 @@ class HomeController extends Controller
     }
 
     /**
-     * Collect currently occupied spot codes (seeded demo + active DB bookings).
+     * Collect currently occupied or maintenance spot codes from DB.
      *
      * @return array<int, string>
      */
     private function getOccupiedSpotCodes(): array
     {
-        $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
+        $occupied = [];
 
         try {
+            if (Schema::hasTable('camping_spots') && CampingSpot::exists()) {
+                $occupied = CampingSpot::whereIn('status', ['occupied', 'maintenance'])
+                    ->pluck('code')
+                    ->all();
+            } else {
+                $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
+            }
+
             if (Schema::hasTable('spot_bookings')) {
-                $booked = SpotBooking::whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out'])
+                $booked = SpotBooking::whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out', 'Completed', 'Selesai'])
                     ->whereDate('check_out', '>=', Carbon::today())
                     ->pluck('spot_code')
                     ->all();
@@ -342,6 +373,7 @@ class HomeController extends Controller
             }
         } catch (\Throwable $e) {
             // Gracefully fall back to default occupied spots when DB is offline
+            $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
         }
 
         return $occupied;
@@ -397,7 +429,7 @@ class HomeController extends Controller
         ]);
 
         $spotCode = strtoupper(trim($validated['spot_code']));
-        if (!$allSpots->has($spotCode)) {
+        if (! $allSpots->has($spotCode)) {
             return back()->withInput()->with('error', 'Kode tempat camping tidak valid.');
         }
 
@@ -464,7 +496,7 @@ class HomeController extends Controller
         ]);
 
         $rawItems = json_decode($validated['items_json'], true);
-        if (!is_array($rawItems) || count($rawItems) === 0) {
+        if (! is_array($rawItems) || count($rawItems) === 0) {
             return back()->withInput()->with('error', 'Silakan pilih minimal 1 peralatan camping terlebih dahulu.');
         }
 
@@ -499,7 +531,7 @@ class HomeController extends Controller
         $spotCode = strtoupper(trim($validated['zone_code']));
         $areaCode = substr($spotCode, 0, 1);
         $areas = $this->getCampingAreasConfig();
-        $areaName = $areas[$areaCode]['name'] ?? ('Camping ' . $areaCode);
+        $areaName = $areas[$areaCode]['name'] ?? ('Camping '.$areaCode);
 
         $zonePricePerNight = (float) $validated['zone_price'];
         $guestCount = (int) $validated['guest_count'];
@@ -548,7 +580,7 @@ class HomeController extends Controller
     public function showPaymentForm(): View|RedirectResponse
     {
         $checkout = session('pending_checkout');
-        if (!$checkout) {
+        if (! $checkout) {
             return redirect()->route('guest.booking')
                 ->with('info', 'Silakan pilih tempat camping dan peralatan terlebih dahulu.');
         }
@@ -559,7 +591,7 @@ class HomeController extends Controller
     public function processPayment(Request $request): RedirectResponse
     {
         $checkout = session('pending_checkout');
-        if (!$checkout) {
+        if (! $checkout) {
             return redirect()->route('guest.booking')
                 ->with('error', 'Sesi pemesanan telah berakhir. Silakan ulangi reservasi.');
         }
@@ -570,8 +602,8 @@ class HomeController extends Controller
             'payment_method.required' => 'Silakan pilih metode pembayaran terlebih dahulu.',
         ]);
 
-        $bookingCode = 'CMP-' . strtoupper(Str::random(6));
-        $rentalCode = 'RNT-' . strtoupper(Str::random(6));
+        $bookingCode = 'CMP-'.strtoupper(Str::random(6));
+        $rentalCode = 'RNT-'.strtoupper(Str::random(6));
         $uniqueCode = (string) random_int(10000, 99999);
 
         // Save both SpotBooking and EquipmentRental ONLY after user confirms payment
@@ -642,7 +674,7 @@ class HomeController extends Controller
     public function showPaymentWaiting(): View|RedirectResponse
     {
         $waiting = session('payment_waiting');
-        if (!$waiting) {
+        if (! $waiting) {
             return redirect()->route('booking.index');
         }
 
@@ -656,7 +688,7 @@ class HomeController extends Controller
             'location',
             'facilities',
             'images',
-            'reviews.user'
+            'reviews.user',
         ])->where('slug', $slug)->firstOrFail();
 
         // Similar recommendations in same category or location
@@ -665,7 +697,7 @@ class HomeController extends Controller
             ->where('status', 'available')
             ->where(function ($q) use ($accommodation) {
                 $q->where('category_id', $accommodation->category_id)
-                  ->orWhere('location_id', $accommodation->location_id);
+                    ->orWhere('location_id', $accommodation->location_id);
             })
             ->take(3)
             ->get();
@@ -676,6 +708,7 @@ class HomeController extends Controller
     public function about(): View
     {
         $locations = Location::where('status', 'active')->withCount('accommodations')->get();
+
         return view('guest.about', compact('locations'));
     }
 }
