@@ -13,17 +13,21 @@ class CatalogDataTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_and_booking_show_no_dummy_cards_or_spots_when_database_is_empty(): void
+    public function test_home_renders_static_non_clickable_map_and_no_dummy_equipment(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Denah area camping belum tersedia')
+            ->assertSee('images/camping-map.jpg', false)
+            ->assertSee('pointer-events-none select-none', false)
+            ->assertDontSee('selectHomeMapArea')
             ->assertSee('Belum ada peralatan camping yang tersedia')
             ->assertDontSee('Kompor Camping Lipat')
             ->assertDontSee('Sleeping Bag Polar')
-            ->assertDontSee('4.8 (128)')
-            ->assertDontSee('A-001');
+            ->assertDontSee('4.8 (128)');
+    }
 
+    public function test_booking_exposes_all_25_camping_zones_and_allows_input_even_before_spots_seeded(): void
+    {
         $user = User::create([
             'name' => 'Penyewa Uji',
             'email' => 'uji@example.com',
@@ -34,20 +38,38 @@ class CatalogDataTest extends TestCase
             'password' => Hash::make('Secret123!'),
         ]);
 
-        $this->actingAs($user)
-            ->get('/booking')
-            ->assertOk()
-            ->assertSee('Denah Area Camping Belum Tersedia')
-            ->assertSee('Belum ada peralatan camping tersedia')
+        $response = $this->actingAs($user)->get('/booking')->assertOk();
+
+        foreach (['A', 'B', 'C', 'D', 'E'] as $area) {
+            $response->assertSee("Area Camping {$area}");
+            for ($i = 1; $i <= 5; $i++) {
+                $code = sprintf('%s-%03d', $area, $i);
+                $response->assertSee($code);
+            }
+        }
+
+        $response->assertSee('Belum ada peralatan camping tersedia')
             ->assertDontSee('Kompor Camping Lipat')
             ->assertDontSee('4.8 (128)');
+
+        $bookRes = $this->actingAs($user)->post('/booking-tempat', [
+            'spot_code' => 'B-004',
+            'check_in' => now()->addDay()->toDateString(),
+            'check_out' => now()->addDays(3)->toDateString(),
+            'customer_name' => 'Penyewa Uji',
+            'whatsapp_number' => '081234567890',
+            'guest_count' => 2,
+        ]);
+
+        $bookRes->assertRedirect(route('guest.booking'));
+        $bookRes->assertSessionHas('pending_spot_draft.spot_code', 'B-004');
     }
 
-    public function test_home_catalog_renders_real_map_spots_and_real_equipment_from_database(): void
+    public function test_home_catalog_renders_real_equipment_from_database(): void
     {
         CampingSpot::create([
             'area_code' => 'A',
-            'area_name' => 'Camping A',
+            'area_name' => 'Area Camping A',
             'area_subtitle' => 'Sunrise Ridge',
             'code' => 'A-001',
             'price_per_night' => 175000,
@@ -71,9 +93,6 @@ class CatalogDataTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('Camping A')
-            ->assertSee('A-001')
-            ->assertSee('Rp 175.000 / malam')
             ->assertSee('Lentera Gunung Pro')
             ->assertSee('Penerangan')
             ->assertSee('Stok: 10')

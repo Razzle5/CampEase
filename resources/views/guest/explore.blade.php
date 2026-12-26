@@ -287,11 +287,29 @@
                             @csrf
                             <input type="hidden" name="spot_code" id="spot-code-input" value="{{ old('spot_code', '') }}">
 
-                            {{-- Tenda yang dipilih (Auto-filled from map/card click) --}}
+                            {{-- Tenda yang dipilih (Auto-filled from map/card click or select) --}}
                             <div>
-                                <label for="selected-spot-display" class="block text-[11px] font-semibold text-gray-500 mb-1">
-                                    Tenda yang di pilih
+                                <label for="spot-quick-select" class="block text-[11px] font-semibold text-gray-500 mb-1">
+                                    Pilih Zona / Kode Tenda <span class="text-rose-500">*</span>
                                 </label>
+                                <select id="spot-quick-select"
+                                        onchange="handleSpotSelectChange(this.value)"
+                                        class="w-full mb-2 py-2.5 px-3 rounded-lg border border-gray-200 bg-white text-xs sm:text-sm font-semibold text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden cursor-pointer">
+                                    <option value="">-- Pilih dari daftar atau klik peta --</option>
+                                    @foreach($areas as $areaKey => $area)
+                                        <optgroup label="{{ $area['name'] }} (Rp {{ number_format($area['price'], 0, ',', '.') }}/malam)">
+                                            @foreach($area['spots'] as $spot)
+                                                @php $isOcc = in_array($spot['code'], $occupiedSpots, true); @endphp
+                                                <option value="{{ $spot['code'] }}"
+                                                        data-area="{{ $areaKey }}"
+                                                        {{ old('spot_code') === $spot['code'] ? 'selected' : '' }}
+                                                        {{ $isOcc ? 'disabled' : '' }}>
+                                                    {{ $spot['code'] }}{{ $isOcc ? ' (Terisi / Perawatan)' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endforeach
+                                </select>
                                 <div class="relative flex items-center">
                                     <input type="text"
                                            id="selected-spot-display"
@@ -655,6 +673,19 @@
         });
     }
 
+    function handleSpotSelectChange(spotCode) {
+        if (!spotCode) {
+            selectedSpotCode = '';
+            document.getElementById('spot-code-input').value = '';
+            document.getElementById('selected-spot-display').value = '';
+            document.getElementById('selected-area-pill').classList.add('hidden');
+            recalculateCost();
+            return;
+        }
+        const areaKey = spotCode.charAt(0);
+        selectSpot(areaKey, spotCode);
+    }
+
     function handleMapSpotClick(areaKey, spotCode) {
         if (OCCUPIED_SPOTS.has(spotCode)) {
             selectCampingArea(areaKey);
@@ -689,10 +720,12 @@
         // Auto-fill form inputs
         const hiddenInput = document.getElementById('spot-code-input');
         const displayInput = document.getElementById('selected-spot-display');
+        const quickSelect = document.getElementById('spot-quick-select');
         const areaPill = document.getElementById('selected-area-pill');
 
         hiddenInput.value = spotCode;
         displayInput.value = spotCode;
+        if (quickSelect) quickSelect.value = spotCode;
 
         if (CAMPING_AREAS[areaKey]) {
             areaPill.textContent = CAMPING_AREAS[areaKey].name;

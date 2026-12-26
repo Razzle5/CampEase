@@ -64,16 +64,8 @@ class HomeController extends Controller
     public function index(): View
     {
         $equipments = $this->getEquipmentCatalog();
-        $areas = $this->getCampingAreasConfig();
-        $occupiedSpots = $this->getOccupiedSpotCodes();
-        $defaultArea = array_key_first($areas);
 
-        return view('guest.home', compact(
-            'equipments',
-            'areas',
-            'occupiedSpots',
-            'defaultArea'
-        ));
+        return view('guest.home', compact('equipments'));
     }
 
     public function storeEquipmentRental(Request $request): RedirectResponse
@@ -185,15 +177,18 @@ class HomeController extends Controller
     }
 
     /**
-     * Build camping areas and map hotspots strictly from database CampingSpot records.
+     * Build camping areas and map hotspots from database CampingSpot records,
+     * falling back to the 25 physical spots on the Gunung Lestari map when DB is unseeded.
      *
      * @return array<string, array<string, mixed>>
      */
     private function getCampingAreasConfig(): array
     {
+        $defaultAreas = $this->getDefaultCampingAreasConfig();
+
         try {
             if (! Schema::hasTable('camping_spots')) {
-                return [];
+                return $defaultAreas;
             }
 
             $spots = CampingSpot::orderBy('area_code')
@@ -201,29 +196,21 @@ class HomeController extends Controller
                 ->get();
 
             if ($spots->isEmpty()) {
-                return [];
+                return $defaultAreas;
             }
 
-            $presetLabelPos = [
-                'A' => ['x' => 77.5, 'y' => 12.2],
-                'B' => ['x' => 32.0, 'y' => 9.8],
-                'C' => ['x' => 72.5, 'y' => 42.2],
-                'D' => ['x' => 21.5, 'y' => 32.8],
-                'E' => ['x' => 59.0, 'y' => 59.6],
-            ];
-
             return $spots->groupBy('area_code')
-                ->map(function ($areaSpots, string $areaCode) use ($presetLabelPos): array {
+                ->map(function ($areaSpots, string $areaCode) use ($defaultAreas): array {
                     $first = $areaSpots->first();
                     $avgX = round((float) $areaSpots->avg('pos_x'), 1);
                     $minY = (float) $areaSpots->min('pos_y');
 
                     return [
                         'code' => $areaCode,
-                        'name' => $first->area_name ?: "Camping {$areaCode}",
-                        'subtitle' => $first->area_subtitle ?: '',
+                        'name' => $first->area_name ?: ($defaultAreas[$areaCode]['name'] ?? "Camping {$areaCode}"),
+                        'subtitle' => $first->area_subtitle ?: ($defaultAreas[$areaCode]['subtitle'] ?? ''),
                         'price' => (int) $first->price_per_night,
-                        'label_pos' => $presetLabelPos[$areaCode] ?? [
+                        'label_pos' => $defaultAreas[$areaCode]['label_pos'] ?? [
                             'x' => $avgX > 0 ? $avgX : 50.0,
                             'y' => max(8.0, round($minY - 5.5, 1)),
                         ],
@@ -238,8 +225,89 @@ class HomeController extends Controller
                 })
                 ->all();
         } catch (\Throwable $e) {
-            return [];
+            return $defaultAreas;
         }
+    }
+
+    /**
+     * Physical map coordinates for Gunung Lestari Camping Ground (25 spots across Areas A - E).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function getDefaultCampingAreasConfig(): array
+    {
+        return [
+            'A' => [
+                'code' => 'A',
+                'name' => 'Area Camping A',
+                'subtitle' => 'Sunrise Ridge & Lake East',
+                'price' => 150000,
+                'label_pos' => ['x' => 77.5, 'y' => 12.2],
+                'spots' => [
+                    ['code' => 'A-001', 'x' => 73.2, 'y' => 18.0, 'price' => 150000, 'status' => 'available'],
+                    ['code' => 'A-002', 'x' => 77.5, 'y' => 18.0, 'price' => 150000, 'status' => 'available'],
+                    ['code' => 'A-003', 'x' => 81.8, 'y' => 18.0, 'price' => 150000, 'status' => 'available'],
+                    ['code' => 'A-004', 'x' => 75.3, 'y' => 24.5, 'price' => 150000, 'status' => 'available'],
+                    ['code' => 'A-005', 'x' => 79.7, 'y' => 24.5, 'price' => 150000, 'status' => 'available'],
+                ],
+            ],
+            'B' => [
+                'code' => 'B',
+                'name' => 'Area Camping B',
+                'subtitle' => 'Pine Forest North',
+                'price' => 125000,
+                'label_pos' => ['x' => 32.0, 'y' => 9.8],
+                'spots' => [
+                    ['code' => 'B-001', 'x' => 27.5, 'y' => 15.5, 'price' => 125000, 'status' => 'available'],
+                    ['code' => 'B-002', 'x' => 32.0, 'y' => 15.5, 'price' => 125000, 'status' => 'available'],
+                    ['code' => 'B-003', 'x' => 36.2, 'y' => 15.5, 'price' => 125000, 'status' => 'available'],
+                    ['code' => 'B-004', 'x' => 29.8, 'y' => 21.5, 'price' => 125000, 'status' => 'available'],
+                    ['code' => 'B-005', 'x' => 34.2, 'y' => 21.5, 'price' => 125000, 'status' => 'available'],
+                ],
+            ],
+            'C' => [
+                'code' => 'C',
+                'name' => 'Area Camping C',
+                'subtitle' => 'Lakeside Shore',
+                'price' => 135000,
+                'label_pos' => ['x' => 72.5, 'y' => 42.2],
+                'spots' => [
+                    ['code' => 'C-001', 'x' => 68.2, 'y' => 47.0, 'price' => 135000, 'status' => 'available'],
+                    ['code' => 'C-002', 'x' => 72.5, 'y' => 47.0, 'price' => 135000, 'status' => 'available'],
+                    ['code' => 'C-003', 'x' => 76.8, 'y' => 47.0, 'price' => 135000, 'status' => 'available'],
+                    ['code' => 'C-004', 'x' => 70.3, 'y' => 53.2, 'price' => 135000, 'status' => 'available'],
+                    ['code' => 'C-005', 'x' => 74.7, 'y' => 53.2, 'price' => 135000, 'status' => 'available'],
+                ],
+            ],
+            'D' => [
+                'code' => 'D',
+                'name' => 'Area Camping D',
+                'subtitle' => 'Creek & Bridge Valley',
+                'price' => 120000,
+                'label_pos' => ['x' => 21.5, 'y' => 32.8],
+                'spots' => [
+                    ['code' => 'D-001', 'x' => 17.0, 'y' => 38.2, 'price' => 120000, 'status' => 'available'],
+                    ['code' => 'D-002', 'x' => 21.4, 'y' => 38.2, 'price' => 120000, 'status' => 'available'],
+                    ['code' => 'D-003', 'x' => 25.7, 'y' => 38.2, 'price' => 120000, 'status' => 'available'],
+                    ['code' => 'D-004', 'x' => 19.2, 'y' => 44.2, 'price' => 120000, 'status' => 'available'],
+                    ['code' => 'D-005', 'x' => 23.6, 'y' => 44.2, 'price' => 120000, 'status' => 'available'],
+                ],
+            ],
+            'E' => [
+                'code' => 'E',
+                'name' => 'Area Camping E',
+                'subtitle' => 'Basecamp & Coastal Breeze',
+                'price' => 100000,
+                'label_pos' => ['x' => 59.0, 'y' => 59.6],
+                'spots' => [
+                    ['code' => 'E-001', 'x' => 54.8, 'y' => 64.5, 'price' => 100000, 'status' => 'available'],
+                    ['code' => 'E-002', 'x' => 59.1, 'y' => 64.5, 'price' => 100000, 'status' => 'available'],
+                    ['code' => 'E-003', 'x' => 63.4, 'y' => 64.5, 'price' => 100000, 'status' => 'available'],
+                    ['code' => 'E-004', 'x' => 57.0, 'y' => 70.5, 'price' => 100000, 'status' => 'available'],
+                    ['code' => 'E-005', 'x' => 61.3, 'y' => 70.5, 'price' => 100000, 'status' => 'available'],
+                ],
+            ],
+        ];
     }
 
     /**
