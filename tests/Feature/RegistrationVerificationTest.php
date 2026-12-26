@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\RegisterVerificationOtpMail;
+use App\Mail\RegistrationWelcomeMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -45,6 +46,7 @@ class RegistrationVerificationTest extends TestCase
         $wrongRes->assertSessionHas('error');
         $this->assertGuest();
         $this->assertDatabaseMissing('users', ['email' => 'budi@example.com']);
+        Mail::assertNotSent(RegistrationWelcomeMail::class);
 
         // Valid OTP activates user with email_verified_at
         $verifyRes = $this->post('/register/verify', ['otp' => $sentOtp]);
@@ -56,6 +58,10 @@ class RegistrationVerificationTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertEquals('user', $user->role);
         $this->assertEquals('active', $user->status);
+
+        Mail::assertSent(RegistrationWelcomeMail::class, function (RegistrationWelcomeMail $mail) use ($user) {
+            return $mail->hasTo('budi@example.com') && $mail->user->is($user);
+        });
     }
 
     public function test_resend_otp_enforces_cooldown_and_max_attempts_resets_session(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\RegisterVerificationOtpMail;
+use App\Mail\RegistrationWelcomeMail;
 use App\Mail\ResetPasswordOtpMail;
 use App\Models\ActivityLog;
 use App\Models\PasswordResetOtp;
@@ -255,6 +256,12 @@ class AuthController extends Controller
                 ActivityLog::log('Pendaftaran Pengguna', "Pengguna baru terdaftar & terverifikasi email: {$user->name} ({$user->email})");
             } catch (\Throwable $e) {
                 // Ignore activity log failure
+            }
+
+            try {
+                Mail::to($user->email)->send(new RegistrationWelcomeMail($user));
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengirim email selamat datang pendaftaran: '.$e->getMessage());
             }
 
             return redirect()->route('guest.home')
