@@ -6,7 +6,7 @@
 <div id="sidebar-backdrop" class="fixed inset-0 z-40 bg-slate-900/50 hidden lg:hidden" aria-hidden="true"></div>
 
 <aside id="sidebar-admin"
-    class="fixed inset-y-0 left-0 z-50 w-[280px] bg-[#0b3b2a] text-white flex flex-col shrink-0 transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:static lg:min-h-screen overflow-hidden print:hidden"
+    class="fixed inset-y-0 left-0 z-50 w-[280px] h-screen bg-[#0b3b2a] text-white flex flex-col shrink-0 transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:self-start overflow-hidden print:hidden"
     aria-label="Navigasi Admin">
 
     <!-- Forest Silhouette Decoration (bottom) -->
