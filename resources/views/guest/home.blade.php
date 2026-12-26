@@ -67,19 +67,19 @@
 <section class="bg-white py-12 lg:py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
 
-        <!-- Static Map Preview (Non-clickable) -->
+        <!-- Foto Zona Area Camping (Strictly from Database) -->
         <div>
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#BBF7D0] text-[#144525] text-xs font-bold mb-2">
-                        <i class="fa-solid fa-map-location-dot"></i>
-                        <span>Denah Area Camping</span>
+                        <i class="fa-solid fa-mountain-sun"></i>
+                        <span>Zona Area Camping</span>
                     </span>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-                        Peta Lokasi Gunung Lestari Camping Ground
+                        Pilihan Zona Gunung Lestari Camping Ground
                     </h2>
                     <p class="mt-1 text-xs sm:text-sm text-gray-600">
-                        Terdapat 5 area perkemahan (Area Camping A sampai E). Untuk memilih zona dan memesan tempat, silakan masuk ke menu Booking.
+                        Kenali suasana setiap zona perkemahan sebelum memilih titik tenda di menu Booking.
                     </p>
                 </div>
 
@@ -90,12 +90,52 @@
                 </a>
             </div>
 
-            <div class="rounded-2xl overflow-hidden shadow-xl border border-gray-200 bg-[#0E2B17] pointer-events-none select-none" aria-hidden="true">
-                <img src="{{ asset('images/camping-map.jpg') }}"
-                     alt="Peta Gunung Lestari Camping Ground"
-                     draggable="false"
-                     class="w-full h-auto block pointer-events-none select-none">
-            </div>
+            @if(empty($zones))
+                <div class="bg-[#F8FAFC] border border-dashed border-gray-300 rounded-2xl p-8 sm:p-10 text-center">
+                    <i class="fa-solid fa-images text-3xl text-gray-300 mb-3"></i>
+                    <p class="text-sm font-bold text-gray-700">Belum ada data zona camping yang tersedia</p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Foto dan informasi zona akan tampil otomatis setelah data kavling ditambahkan di panel admin.
+                    </p>
+                </div>
+            @else
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    @foreach($zones as $zone)
+                        <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
+                            <div>
+                                <div class="relative h-40 bg-gray-100 overflow-hidden">
+                                    <img src="{{ $zone['image'] }}"
+                                         alt="{{ $zone['name'] }}"
+                                         class="w-full h-full object-cover hover:scale-105 transition duration-300">
+                                    <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"></div>
+                                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#144525]/90 text-white text-[10px] font-bold">
+                                        Zona {{ $zone['code'] }}
+                                    </span>
+                                    <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-white/90 text-[#065F46] text-[10px] font-bold">
+                                        {{ $zone['available_spots'] }}/{{ $zone['total_spots'] }} tersedia
+                                    </span>
+                                </div>
+
+                                <div class="p-3.5">
+                                    <h3 class="text-sm font-bold text-gray-900 leading-snug">{{ $zone['name'] }}</h3>
+                                    <p class="text-[11px] text-gray-500 mt-0.5">{{ $zone['subtitle'] }}</p>
+                                </div>
+                            </div>
+
+                            <div class="px-3.5 pb-3.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-xs font-extrabold text-gray-900">Rp {{ number_format($zone['price'], 0, ',', '.') }}</span>
+                                    <span class="text-[10px] text-gray-400">/malam</span>
+                                </div>
+                                <a href="{{ route('guest.booking') }}"
+                                   class="text-[11px] font-bold text-[#144525] hover:underline">
+                                    Booking &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <!-- Equipment Catalog (Strictly from Database) -->

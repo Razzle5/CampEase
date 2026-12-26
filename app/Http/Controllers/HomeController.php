@@ -64,8 +64,62 @@ class HomeController extends Controller
     public function index(): View
     {
         $equipments = $this->getEquipmentCatalog();
+        $zones = $this->getHomeZoneGallery();
 
-        return view('guest.home', compact('equipments'));
+        return view('guest.home', compact('equipments', 'zones'));
+    }
+
+    /**
+     * Build photo-card summaries for each camping area present in the database.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function getHomeZoneGallery(): array
+    {
+        try {
+            if (! Schema::hasTable('camping_spots')) {
+                return [];
+            }
+
+            $spots = CampingSpot::orderBy('area_code')
+                ->orderBy('code')
+                ->get();
+
+            if ($spots->isEmpty()) {
+                return [];
+            }
+
+            $occupiedSet = array_flip($this->getOccupiedSpotCodes());
+
+            $zonePhotos = [
+                'A' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80',
+                'B' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=80',
+                'C' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=800&q=80',
+                'D' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=800&q=80',
+                'E' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=800&q=80',
+            ];
+
+            return $spots->groupBy('area_code')
+                ->map(function ($areaSpots, string $areaCode) use ($occupiedSet, $zonePhotos): array {
+                    $first = $areaSpots->first();
+                    $total = $areaSpots->count();
+                    $available = $areaSpots->filter(fn (CampingSpot $s): bool => ! isset($occupiedSet[$s->code]))->count();
+
+                    return [
+                        'code' => $areaCode,
+                        'name' => $first->area_name ?: "Area Camping {$areaCode}",
+                        'subtitle' => $first->area_subtitle ?: 'Area Camping Gunung Lestari',
+                        'price' => (int) $first->price_per_night,
+                        'total_spots' => $total,
+                        'available_spots' => $available,
+                        'image' => $zonePhotos[$areaCode] ?? $zonePhotos['A'],
+                    ];
+                })
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     public function storeEquipmentRental(Request $request): RedirectResponse

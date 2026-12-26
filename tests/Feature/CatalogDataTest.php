@@ -13,20 +13,19 @@ class CatalogDataTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_renders_static_non_clickable_map_and_no_dummy_equipment(): void
+    public function test_home_hides_map_and_shows_empty_states_when_database_is_empty(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('images/camping-map.jpg', false)
-            ->assertSee('pointer-events-none select-none', false)
-            ->assertDontSee('selectHomeMapArea')
+            ->assertDontSee('images/camping-map.jpg')
+            ->assertSee('Belum ada data zona camping yang tersedia')
             ->assertSee('Belum ada peralatan camping yang tersedia')
             ->assertDontSee('Kompor Camping Lipat')
             ->assertDontSee('Sleeping Bag Polar')
             ->assertDontSee('4.8 (128)');
     }
 
-    public function test_booking_exposes_all_25_camping_zones_and_allows_input_even_before_spots_seeded(): void
+    public function test_booking_exposes_all_25_camping_zones_and_allows_input_on_map(): void
     {
         $user = User::create([
             'name' => 'Penyewa Uji',
@@ -39,6 +38,7 @@ class CatalogDataTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->get('/booking')->assertOk();
+        $response->assertSee('images/camping-map.jpg', false);
 
         foreach (['A', 'B', 'C', 'D', 'E'] as $area) {
             $response->assertSee("Area Camping {$area}");
@@ -65,7 +65,7 @@ class CatalogDataTest extends TestCase
         $bookRes->assertSessionHas('pending_spot_draft.spot_code', 'B-004');
     }
 
-    public function test_home_catalog_renders_real_equipment_from_database(): void
+    public function test_home_catalog_renders_zone_photos_and_real_equipment_from_database(): void
     {
         CampingSpot::create([
             'area_code' => 'A',
@@ -93,6 +93,11 @@ class CatalogDataTest extends TestCase
 
         $this->get('/')
             ->assertOk()
+            ->assertDontSee('images/camping-map.jpg')
+            ->assertSee('Area Camping A')
+            ->assertSee('Sunrise Ridge')
+            ->assertSee('Rp 175.000')
+            ->assertSee('1/1 tersedia')
             ->assertSee('Lentera Gunung Pro')
             ->assertSee('Penerangan')
             ->assertSee('Stok: 10')
