@@ -31,19 +31,26 @@ class HomeController extends Controller
                 return Equipment::where('is_active', true)
                     ->orderBy('code')
                     ->get()
-                    ->map(fn (Equipment $eq) => [
-                        'id' => $eq->slug,
-                        'name' => $eq->name,
-                        'category' => $eq->category,
-                        'specs' => $eq->specs ?? 'Tahan Air • Mudah Dipasang • Ringan',
-                        'rating' => 4.8,
-                        'reviews_count' => 128,
-                        'price' => (int) $eq->price_per_day,
-                        'cart_price' => (int) $eq->price_per_day,
-                        'stock_ready' => $eq->ready_stock,
-                        'image' => $eq->image ?: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
-                        'icon_type' => 'tent',
-                    ])
+                    ->map(function (Equipment $eq) {
+                        $img = $eq->image ?: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80';
+                        if (! str_starts_with($img, 'http') && ! str_starts_with($img, '/')) {
+                            $img = '/'.ltrim($img, '/');
+                        }
+
+                        return [
+                            'id' => $eq->slug,
+                            'name' => $eq->name,
+                            'category' => $eq->category,
+                            'specs' => $eq->specs ?? 'Tahan Air • Mudah Dipasang • Ringan',
+                            'rating' => 4.8,
+                            'reviews_count' => 128,
+                            'price' => (int) $eq->price_per_day,
+                            'cart_price' => (int) $eq->price_per_day,
+                            'stock_ready' => $eq->ready_stock,
+                            'image' => $img,
+                            'icon_type' => 'tent',
+                        ];
+                    })
                     ->all();
             }
         } catch (\Throwable $e) {

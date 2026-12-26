@@ -10,7 +10,9 @@ use App\Models\SpotBooking;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminConsoleTest extends TestCase
@@ -256,16 +258,52 @@ class AdminConsoleTest extends TestCase
         $this->equipment->refresh();
         $this->assertEquals(0, $this->equipment->damaged_stock);
 
-        // Add new equipment item
+        // Add new equipment item with uploaded photo
+        Storage::fake('public');
+        $photo = UploadedFile::fake()->image('flysheet.jpg');
+
         $this->post(route('admin.warehouse.store'), [
             'code' => 'EQ-07',
             'name' => 'Flysheet Ultralight',
             'category' => 'Tenda & Shelter',
             'price_per_day' => 40000,
             'total_stock' => 12,
+            'image_file' => $photo,
         ])->assertSessionHas('success');
 
-        $this->assertDatabaseHas('equipments', ['code' => 'EQ-07']);
+        $created = Equipment::where('code', 'EQ-07')->first();
+        $this->assertNotNull($created);
+        $this->assertStringStartsWith('/storage/equipments/', (string) $created->image);
+        Storage::disk('public')->assertExists(str_replace('/storage/', '', (string) $created->image));
+
+        // Customer home page renders the uploaded photo
+        $this->get(route('guest.home'))
+            ->assertStatus(200)
+            ->assertSee($created->name)
+            ->assertSee($created->image);
+
+        // Edit equipment item and replace its photo
+        $newPhoto = UploadedFile::fake()->image('flysheet-v2.png');
+        $oldStoragePath = str_replace('/storage/', '', (string) $created->image);
+
+        $this->put(route('admin.warehouse.update', $created->id), [
+            'code' => 'EQ-07',
+            'name' => 'Flysheet Ultralight Pro',
+            'category' => 'Tenda & Shelter',
+            'price_per_day' => 55000,
+            'total_stock' => 15,
+            'specs' => 'Waterproof 3000mm • Ringan',
+            'is_active' => '1',
+            'image_file' => $newPhoto,
+        ])->assertSessionHas('success');
+
+        $created->refresh();
+        $this->assertEquals('Flysheet Ultralight Pro', $created->name);
+        $this->assertEquals(55000, (int) $created->price_per_day);
+        $this->assertEquals(15, $created->total_stock);
+        $this->assertStringStartsWith('/storage/equipments/', (string) $created->image);
+        Storage::disk('public')->assertMissing($oldStoragePath);
+        Storage::disk('public')->assertExists(str_replace('/storage/', '', (string) $created->image));
     }
 
     public function test_admin_reports_filtering_and_csv_export(): void

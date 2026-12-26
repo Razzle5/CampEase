@@ -8,7 +8,9 @@ use App\Models\Equipment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class WarehouseController extends Controller
@@ -47,8 +49,14 @@ class WarehouseController extends Controller
             'price_per_day' => ['required', 'numeric', 'min:0'],
             'total_stock' => ['required', 'integer', 'min:0'],
             'specs' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image_url' => ['nullable', 'url', 'max:1000'],
         ], [
             'code.unique' => 'Kode barang sudah digunakan.',
+            'image_file.image' => 'File foto harus berupa gambar.',
+            'image_file.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
+            'image_file.max' => 'Ukuran foto maksimal 4 MB.',
+            'image_url.url' => 'URL foto tidak valid.',
         ]);
 
         $slugBase = Str::slug($validated['name']);
@@ -57,6 +65,8 @@ class WarehouseController extends Controller
         while (Equipment::where('slug', $slug)->exists()) {
             $slug = $slugBase.'-'.$counter++;
         }
+
+        $imagePath = $this->resolveEquipmentImage($request);
 
         $eq = Equipment::create([
             'code' => strtoupper(trim($validated['code'])),
@@ -68,12 +78,58 @@ class WarehouseController extends Controller
             'total_stock' => $validated['total_stock'],
             'rented_stock' => 0,
             'damaged_stock' => 0,
+            'image' => $imagePath,
             'is_active' => true,
         ]);
 
         ActivityLog::log('Tambah Barang Gudang', "Admin menambahkan barang {$eq->code} ({$eq->name}) dengan stok {$eq->total_stock}.");
 
         return back()->with('success', "Barang {$eq->name} ({$eq->code}) berhasil ditambahkan ke gudang.");
+    }
+
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $equipment = Equipment::findOrFail($id);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:20', Rule::unique('equipments', 'code')->ignore($equipment->id)],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => ['required', 'string', 'max:80'],
+            'price_per_day' => ['required', 'numeric', 'min:0'],
+            'total_stock' => ['required', 'integer', 'min:0'],
+            'specs' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+            'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image_url' => ['nullable', 'url', 'max:1000'],
+        ], [
+            'code.unique' => 'Kode barang sudah digunakan oleh barang lain.',
+            'image_file.image' => 'File foto harus berupa gambar.',
+            'image_file.mimes' => 'Format foto harus JPG, JPEG, PNG, atau WebP.',
+            'image_file.max' => 'Ukuran foto maksimal 4 MB.',
+            'image_url.url' => 'URL foto tidak valid.',
+        ]);
+
+        $minRequired = $equipment->rented_stock + $equipment->damaged_stock;
+        if ((int) $validated['total_stock'] < $minRequired) {
+            return back()->with('error', "Stok total tidak boleh kurang dari {$minRequired} unit karena sedang disewa/rusak.");
+        }
+
+        $imagePath = $this->resolveEquipmentImage($request, $equipment);
+
+        $equipment->update([
+            'code' => strtoupper(trim($validated['code'])),
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'specs' => ($validated['specs'] ?? '') ?: 'Tahan Air • Mudah Dipasang • Ringan',
+            'price_per_day' => $validated['price_per_day'],
+            'total_stock' => $validated['total_stock'],
+            'image' => $imagePath,
+            'is_active' => $request->has('is_active') ? (bool) $request->boolean('is_active') : $equipment->is_active,
+        ]);
+
+        ActivityLog::log('Edit Barang Gudang', "Admin memperbarui data barang {$equipment->code} ({$equipment->name}).");
+
+        return back()->with('success', "Data barang {$equipment->name} ({$equipment->code}) berhasil diperbarui.");
     }
 
     public function adjustStock(Request $request, int $id): RedirectResponse|JsonResponse
@@ -170,5 +226,28 @@ class WarehouseController extends Controller
         ActivityLog::log('Penanganan Barang Rusak', $msg);
 
         return back()->with('success', $msg);
+    }
+
+    /**
+     * Resolve uploaded equipment photo or fallback URL, cleaning up replaced local files.
+     */
+    private function resolveEquipmentImage(Request $request, ?Equipment $existing = null): ?string
+    {
+        if ($request->hasFile('image_file')) {
+            if ($existing && $existing->image && str_starts_with($existing->image, '/storage/equipments/')) {
+                $oldRelative = ltrim(str_replace('/storage/', '', $existing->image), '/');
+                Storage::disk('public')->delete($oldRelative);
+            }
+
+            $storedPath = $request->file('image_file')->store('equipments', 'public');
+
+            return '/storage/'.$storedPath;
+        }
+
+        if ($request->filled('image_url')) {
+            return trim((string) $request->input('image_url'));
+        }
+
+        return $existing?->image;
     }
 }

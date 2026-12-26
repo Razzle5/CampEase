@@ -133,6 +133,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Gudang & Inventaris Peralatan (Figma: Gudang Admin / Barang)
     Route::get('/warehouse', [AdminWarehouseController::class, 'index'])->name('warehouse.index');
     Route::post('/warehouse', [AdminWarehouseController::class, 'store'])->name('warehouse.store');
+    Route::put('/warehouse/{id}', [AdminWarehouseController::class, 'update'])->name('warehouse.update');
     Route::post('/warehouse/{id}/adjust-stock', [AdminWarehouseController::class, 'adjustStock'])->name('warehouse.adjust-stock');
     Route::post('/warehouse/{id}/report-damage', [AdminWarehouseController::class, 'reportDamage'])->name('warehouse.report-damage');
     Route::post('/warehouse/{id}/resolve-damage', [AdminWarehouseController::class, 'resolveDamage'])->name('warehouse.resolve-damage');
