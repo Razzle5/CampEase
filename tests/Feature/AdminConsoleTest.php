@@ -336,4 +336,17 @@ class AdminConsoleTest extends TestCase
         $csv->assertStatus(200);
         $this->assertStringContainsString('text/csv', (string) $csv->headers->get('Content-Type'));
     }
+
+    public function test_trusted_proxy_generates_https_form_actions(): void
+    {
+        $this->actingAs($this->admin);
+
+        $response = $this->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'campease.my.id',
+        ])->get('https://campease.my.id/admin/warehouse');
+
+        $response->assertStatus(200)
+            ->assertSee('https://campease.my.id/admin/warehouse/'.$this->equipment->id);
+    }
 }
