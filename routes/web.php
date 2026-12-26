@@ -55,6 +55,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
+    Route::get('/register/verify', [AuthController::class, 'showVerifyRegisterOtp'])->name('register.verify-form');
+    Route::post('/register/verify', [AuthController::class, 'verifyRegisterOtp'])->name('register.verify');
+    Route::post('/register/resend-otp', [AuthController::class, 'resendRegisterOtp'])->name('register.resend-otp');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password/send-otp', [AuthController::class, 'sendResetOtp'])->name('password.send-otp');
     Route::get('/reset-password/verify', [AuthController::class, 'showVerifyOtpForm'])->name('password.verify-form');

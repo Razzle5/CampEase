@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\RegisterVerificationOtpMail;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class RegistrationVerificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_registration_sends_verification_otp_and_requires_verification_before_creating_user(): void
+    {
+        Mail::fake();
+
+        $response = $this->post('/register', [
+            'name' => 'Budi Hartono',
+            'email' => 'budi@example.com',
+            'phone' => '081234567890',
+            'password' => 'Secret123!',
+            'password_confirmation' => 'Secret123!',
+            'terms' => '1',
+        ]);
+
+        $response->assertRedirect(route('register.verify-form'));
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'budi@example.com']);
+
+        $sentOtp = null;
+        Mail::assertSent(RegisterVerificationOtpMail::class, function (RegisterVerificationOtpMail $mail) use (&$sentOtp) {
+            $sentOtp = $mail->otp;
+
+            return $mail->hasTo('budi@example.com') && $mail->recipientName === 'Budi Hartono';
+        });
+
+        $this->assertNotNull($sentOtp);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $sentOtp);
+
+        // Wrong OTP should fail and keep user unauthenticated
+        $wrongRes = $this->post('/register/verify', ['otp' => $sentOtp === '000000' ? '111111' : '000000']);
+        $wrongRes->assertSessionHas('error');
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'budi@example.com']);
+
+        // Valid OTP activates user with email_verified_at
+        $verifyRes = $this->post('/register/verify', ['otp' => $sentOtp]);
+        $verifyRes->assertRedirect(route('guest.home'));
+        $this->assertAuthenticated();
+
+        $user = User::where('email', 'budi@example.com')->first();
+        $this->assertNotNull($user);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertEquals('user', $user->role);
+        $this->assertEquals('active', $user->status);
+    }
+
+    public function test_resend_otp_enforces_cooldown_and_max_attempts_resets_session(): void
+    {
+        Mail::fake();
+
+        $this->post('/register', [
+            'name' => 'Siti Aminah',
+            'email' => 'siti@example.com',
+            'phone' => '081299998888',
+            'password' => 'Secret123!',
+            'password_confirmation' => 'Secret123!',
+            'terms' => '1',
+        ])->assertRedirect(route('register.verify-form'));
+
+        // Immediate resend blocked by 60s cooldown
+        $this->post('/register/resend-otp')->assertSessionHas('error');
+
+        // Travel forward 61s and resend succeeds
+        $this->travel(61)->seconds();
+        $this->post('/register/resend-otp')->assertSessionHas('success');
+        Mail::assertSent(RegisterVerificationOtpMail::class, 2);
+
+        // 5 wrong attempts invalidate session and redirect to /register
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/register/verify', ['otp' => '999999']);
+        }
+
+        $locked = $this->post('/register/verify', ['otp' => '999999']);
+        $locked->assertRedirect(route('register'));
+        $this->assertDatabaseMissing('users', ['email' => 'siti@example.com']);
+    }
+}

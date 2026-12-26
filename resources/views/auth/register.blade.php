@@ -30,10 +30,10 @@
     <!-- Email & No. WhatsApp (2 columns) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-            <label for="email" class="block text-xs font-bold text-gray-800 mb-1">Email</label>
+            <label for="email" class="block text-xs font-bold text-gray-800 mb-1">Email Aktif *</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <i class="fa-regular fa-envelope text-xs"></i>
+                    <i class="fa-regular fa-envelope text-xs" aria-hidden="true"></i>
                 </div>
                 <input type="email" name="email" id="email" value="{{ old('email') }}" required
                     class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-gray-50/70 border border-gray-200 focus:bg-white focus:border-[#2D6A4F] focus:ring-2 focus:ring-[#2D6A4F]/15 text-sm transition outline-hidden placeholder:text-gray-400"
@@ -45,10 +45,10 @@
         </div>
 
         <div>
-            <label for="phone" class="block text-xs font-bold text-gray-800 mb-1">No. WhatsApp</label>
+            <label for="phone" class="block text-xs font-bold text-gray-800 mb-1">No. WhatsApp *</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <i class="fa-solid fa-phone text-xs"></i>
+                    <i class="fa-solid fa-phone text-xs" aria-hidden="true"></i>
                 </div>
                 <input type="tel" name="phone" id="phone" value="{{ old('phone') }}" required
                     class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-gray-50/70 border border-gray-200 focus:bg-white focus:border-[#2D6A4F] focus:ring-2 focus:ring-[#2D6A4F]/15 text-sm transition outline-hidden placeholder:text-gray-400"
@@ -58,6 +58,11 @@
                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
             @enderror
         </div>
+    </div>
+
+    <div class="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-[#065F46] flex items-start gap-2">
+        <i class="fa-solid fa-envelope-circle-check mt-0.5 shrink-0" aria-hidden="true"></i>
+        <span>Gunakan alamat email aktif. Kami akan mengirimkan <strong>kode verifikasi 6 digit</strong> ke email Anda untuk aktivasi akun dan keperluan lupa kata sandi.</span>
     </div>
 
     <!-- Kata Sandi + Strength Meter -->
@@ -117,8 +122,8 @@
         @enderror
     </div>
 
-    <button type="submit" class="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#2D6A4F] hover:bg-[#1B4332] shadow-md transition duration-200 cursor-pointer mt-1">
-        Buat Akun Baru
+    <button type="submit" class="w-full min-h-[44px] py-3 px-4 rounded-xl text-sm font-bold text-white bg-[#2D6A4F] hover:bg-[#1B4332] shadow-md transition duration-200 cursor-pointer mt-1">
+        Kirim Kode Verifikasi &amp; Daftar
     </button>
 </form>
 
@@ -132,7 +137,7 @@
             </button>
         </div>
         <div class="mt-3 space-y-2.5 text-xs text-gray-600 leading-relaxed max-h-60 overflow-y-auto pr-1">
-            <p>1. Penyewa wajib mengisi data identitas dan nomor WhatsApp aktif yang valid untuk keperluan konfirmasi reservasi.</p>
+            <p>1. Penyewa wajib mengisi alamat email aktif (diverifikasi melalui kode OTP) serta nomor WhatsApp aktif yang valid untuk konfirmasi reservasi dan pemulihan kata sandi.</p>
             <p>2. Pembayaran reservasi kavling maupun sewa perlengkapan dilakukan sesuai nominal yang tertera pada rincian biaya.</p>
             <p>3. Perlengkapan camping yang disewa wajib dijaga kebersihan dan keutuhannya hingga waktu pengembalian.</p>
             <p>4. Kerusakan atau kehilangan perlengkapan akibat kelalaian penyewa akan dikenakan biaya penggantian sesuai ketentuan basecamp.</p>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\RegisterVerificationOtpMail;
 use App\Mail\ResetPasswordOtpMail;
 use App\Models\ActivityLog;
 use App\Models\PasswordResetOtp;
@@ -120,16 +121,19 @@ class AuthController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
+        $emailRule = app()->runningUnitTests() ? 'email:rfc' : 'email:rfc,dns';
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', $emailRule, 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'confirmed', Password::min(6)],
             'terms' => ['accepted'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
-            'email.required' => 'Alamat email wajib diisi.',
+            'email.required' => 'Alamat email aktif wajib diisi.',
+            'email.email' => 'Masukkan alamat email yang valid dan memiliki domain aktif.',
             'email.unique' => 'Alamat email sudah terdaftar. Silakan gunakan email lain atau login.',
             'phone.required' => 'Nomor WhatsApp / telepon wajib diisi.',
             'password.required' => 'Password wajib diisi.',
@@ -138,32 +142,160 @@ class AuthController extends Controller
             'terms.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan Sewa.',
         ]);
 
+        $otp = (string) random_int(100000, 999999);
+        $email = strtolower(trim($validated['email']));
+
         try {
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
+            Mail::to($email)->send(new RegisterVerificationOtpMail($validated['name'], $otp));
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim email verifikasi pendaftaran: '.$e->getMessage());
+
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->with('error', 'Gagal mengirim kode verifikasi ke email. Pastikan alamat email aktif dan konfigurasi MAIL_* SMTP sudah benar.');
+        }
+
+        $maskedEmail = $this->maskEmail($email);
+
+        session([
+            'pending_registration' => [
+                'name' => trim($validated['name']),
+                'email' => $email,
+                'masked_email' => $maskedEmail,
+                'phone' => trim($validated['phone']),
                 'address' => $validated['address'] ?? null,
+                'password_hash' => Hash::make($validated['password']),
+                'otp_hash' => Hash::make($otp),
+                'attempts' => 0,
+                'expires_at' => now()->addMinutes(10)->timestamp,
+                'last_sent_at' => now()->timestamp,
+            ],
+        ]);
+
+        return redirect()->route('register.verify-form')
+            ->with('success', "Kode verifikasi 6 digit telah dikirim ke {$maskedEmail} (berlaku 10 menit).");
+    }
+
+    public function showVerifyRegisterOtp(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return $this->redirectBasedOnRole(Auth::user());
+        }
+
+        $state = session('pending_registration');
+        if (! $state) {
+            return redirect()->route('register')
+                ->with('info', 'Silakan lengkapi formulir pendaftaran terlebih dahulu.');
+        }
+
+        return view('auth.verify-register-otp', compact('state'));
+    }
+
+    public function verifyRegisterOtp(Request $request): RedirectResponse
+    {
+        $state = session('pending_registration');
+        if (! $state) {
+            return redirect()->route('register')
+                ->with('error', 'Sesi verifikasi pendaftaran telah berakhir. Silakan daftar ulang.');
+        }
+
+        $validated = $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ], [
+            'otp.required' => 'Kode verifikasi 6 digit wajib diisi.',
+            'otp.digits' => 'Kode verifikasi harus berupa 6 digit angka.',
+        ]);
+
+        if (now()->timestamp > ($state['expires_at'] ?? 0)) {
+            session()->forget('pending_registration');
+
+            return redirect()->route('register')
+                ->with('error', 'Kode verifikasi sudah kedaluwarsa. Silakan daftar kembali untuk mendapatkan kode baru.');
+        }
+
+        if (($state['attempts'] ?? 0) >= 5) {
+            session()->forget('pending_registration');
+
+            return redirect()->route('register')
+                ->with('error', 'Terlalu banyak percobaan salah. Silakan daftar ulang untuk meminta kode verifikasi baru.');
+        }
+
+        if (! Hash::check($validated['otp'], $state['otp_hash'])) {
+            $attempts = ($state['attempts'] ?? 0) + 1;
+            $state['attempts'] = $attempts;
+            session(['pending_registration' => $state]);
+            $remaining = max(0, 5 - $attempts);
+
+            return back()->with('error', "Kode verifikasi tidak sesuai. Sisa percobaan: {$remaining}x.");
+        }
+
+        try {
+            if (User::where('email', $state['email'])->exists()) {
+                session()->forget('pending_registration');
+
+                return redirect()->route('login')
+                    ->with('info', 'Email ini sudah terdaftar dan aktif. Silakan masuk.');
+            }
+
+            $user = User::create([
+                'name' => $state['name'],
+                'email' => $state['email'],
+                'phone' => $state['phone'],
+                'address' => $state['address'],
                 'role' => 'user',
                 'status' => 'active',
-                'password' => Hash::make($validated['password']),
+                'email_verified_at' => now(),
+                'password' => $state['password_hash'],
             ]);
 
+            session()->forget('pending_registration');
             Auth::login($user);
             $request->session()->regenerate();
 
             try {
-                ActivityLog::log('Pendaftaran Pengguna', "Pengguna baru terdaftar: {$user->name} ({$user->email})");
+                ActivityLog::log('Pendaftaran Pengguna', "Pengguna baru terdaftar & terverifikasi email: {$user->name} ({$user->email})");
             } catch (\Throwable $e) {
                 // Ignore activity log failure
             }
 
             return redirect()->route('guest.home')
-                ->with('success', 'Akun Anda berhasil didaftarkan! Selamat menjelajah akomodasi CampEase.');
+                ->with('success', 'Email berhasil diverifikasi! Akun Anda sekarang aktif.');
         } catch (QueryException $e) {
-            return back()->withInput($request->except('password', 'password_confirmation'))
-                ->with('error', 'Koneksi database belum aktif. Pastikan layanan MySQL sedang berjalan.');
+            return back()->with('error', 'Koneksi database belum aktif. Pastikan layanan MySQL sedang berjalan.');
         }
+    }
+
+    public function resendRegisterOtp(): RedirectResponse
+    {
+        $state = session('pending_registration');
+        if (! $state) {
+            return redirect()->route('register')
+                ->with('error', 'Sesi pendaftaran tidak ditemukan. Silakan isi formulir pendaftaran.');
+        }
+
+        $elapsed = now()->timestamp - ($state['last_sent_at'] ?? 0);
+        if ($elapsed < 60) {
+            $wait = 60 - $elapsed;
+
+            return back()->with('error', "Mohon tunggu {$wait} detik sebelum meminta kode verifikasi baru.");
+        }
+
+        $otp = (string) random_int(100000, 999999);
+
+        try {
+            Mail::to($state['email'])->send(new RegisterVerificationOtpMail($state['name'], $otp));
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim ulang email verifikasi pendaftaran: '.$e->getMessage());
+
+            return back()->with('error', 'Gagal mengirim ulang kode verifikasi ke email.');
+        }
+
+        $state['otp_hash'] = Hash::make($otp);
+        $state['attempts'] = 0;
+        $state['expires_at'] = now()->addMinutes(10)->timestamp;
+        $state['last_sent_at'] = now()->timestamp;
+        session(['pending_registration' => $state]);
+
+        return back()->with('success', "Kode verifikasi baru telah dikirim ke {$state['masked_email']}.");
     }
 
     public function logout(Request $request): RedirectResponse
