@@ -63,107 +63,223 @@
     </div>
 </section>
 
-<!-- KATALOG PERALATAN CAMPING SECTION -->
+<!-- DENAH AREA CAMPING & KATALOG PERALATAN SECTION -->
 <section class="bg-white py-12 lg:py-16">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Heading & Reservation Notice -->
-        <div class="text-center max-w-2xl mx-auto">
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-                Katalog Peralatan Camping
-            </h2>
-            <div class="mt-3 inline-flex items-start justify-center gap-2 text-xs sm:text-sm text-[#15803D] leading-relaxed">
-                <i class="fa-solid fa-circle-info mt-0.5 text-sm shrink-0"></i>
-                <span>
-                    Silakan lakukan reservasi tempat camping terlebih dahulu sebelum menyewa peralatan camping. Setelah reservasi berhasil, kamu dapat memilih perlengkapan yang dibutuhkan.
-                </span>
-            </div>
-        </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
 
-        <!-- Filter Tabs & Search Bar -->
-        <div class="mt-8 bg-white rounded-2xl border border-gray-200 shadow-xs p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <!-- Category Pills -->
-            <div class="flex flex-wrap items-center gap-2" id="category-filters">
-                <button type="button" data-category="all"
-                        class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-[#144525] text-white shadow-xs">
-                    Semua Peralatan
-                </button>
-                <button type="button" data-category="Alat Tidur"
-                        class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                    Alat Tidur
-                </button>
-                <button type="button" data-category="Masak & Logistik"
-                        class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                    Masak &amp; Logistik
-                </button>
+        <!-- Interactive Map / Denah Area Camping (From Real Database) -->
+        <div>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#BBF7D0] text-[#144525] text-xs font-bold mb-2">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>Denah Area Camping</span>
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+                        Peta Lokasi &amp; Ketersediaan Kavling
+                    </h2>
+                    <p class="mt-1 text-xs sm:text-sm text-gray-600">
+                        Lihat status kavling yang tersedia langsung dari data sistem sebelum melakukan reservasi.
+                    </p>
+                </div>
+
+                <a href="{{ route('guest.booking') }}"
+                   class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#144525] hover:bg-[#0D331A] text-white text-xs sm:text-sm font-bold transition shadow-xs shrink-0">
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <span>Booking Tempat &amp; Alat</span>
+                </a>
             </div>
 
-            <!-- Search Input -->
-            <div class="relative w-full sm:w-72">
-                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-                <input type="text" id="equipment-search"
-                       placeholder="Cari peralatan camping..."
-                       class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-gray-200 focus:border-[#144525] focus:ring-2 focus:ring-[#144525]/15 outline-hidden text-gray-800 placeholder:text-gray-400">
-            </div>
-        </div>
+            @if(empty($areas))
+                <div class="bg-[#F8FAFC] border border-dashed border-gray-300 rounded-2xl p-8 sm:p-10 text-center">
+                    <i class="fa-solid fa-map text-3xl text-gray-300 mb-3"></i>
+                    <p class="text-sm font-bold text-gray-700">Denah area camping belum tersedia</p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Data area dan kavling akan muncul otomatis di peta setelah ditambahkan melalui panel admin.
+                    </p>
+                </div>
+            @else
+                <div class="bg-[#0E2B17] rounded-2xl p-4 sm:p-6 shadow-xl border border-[#1E4D2B] space-y-4">
+                    <div class="relative w-full aspect-[1024/648] rounded-xl overflow-hidden border border-white/15 bg-[#12351A] select-none">
+                        <img src="{{ asset('images/camping-map.jpg') }}"
+                             alt="Denah Area Camping CampEase"
+                             class="w-full h-full object-cover pointer-events-none">
 
-        <!-- Equipment Catalog Grid -->
-        <div class="mt-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="equipment-grid">
-                @foreach($equipments as $item)
-                    <div class="equipment-card bg-white rounded-xl border border-gray-200 p-3.5 shadow-2xs hover:shadow-md transition flex flex-col justify-between"
-                         data-id="{{ $item['id'] }}"
-                         data-name="{{ strtolower($item['name']) }}"
-                         data-category="{{ $item['category'] }}"
-                         data-specs="{{ strtolower($item['specs']) }}">
-                        <div>
-                            <!-- Product Image -->
-                            <div class="h-32 bg-gray-50 rounded-lg overflow-hidden mb-3 flex items-center justify-center border border-gray-100">
-                                <img src="{{ $item['image'] }}"
-                                     alt="{{ $item['name'] }}"
-                                     class="w-full h-full object-cover hover:scale-105 transition duration-300">
-                            </div>
+                        @foreach($areas as $areaKey => $area)
+                            <button type="button"
+                                    data-home-area-btn="{{ $areaKey }}"
+                                    onclick="selectHomeMapArea('{{ $areaKey }}')"
+                                    style="left: {{ $area['label_pos']['x'] }}%; top: {{ $area['label_pos']['y'] }}%; transform: translate(-50%, -50%);"
+                                    class="home-area-pill absolute z-10 px-2.5 sm:px-3.5 py-1 rounded-full text-[10px] sm:text-xs font-bold transition cursor-pointer shadow-md border {{ $areaKey === $defaultArea ? 'bg-[#FACC15] text-[#0A1F12] border-yellow-200 scale-105' : 'bg-[#1D4A27]/95 text-white border-white/25 hover:bg-[#296837]' }}">
+                                {{ $area['name'] }}
+                            </button>
 
-                            <!-- Title & Specs -->
-                            <h3 class="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
-                                {{ $item['name'] }}
-                            </h3>
-                            <p class="text-[11px] text-gray-500 mt-1">
-                                {{ $item['specs'] }}
-                            </p>
+                            @foreach($area['spots'] as $spot)
+                                @php $isOccupied = in_array($spot['code'], $occupiedSpots, true); @endphp
+                                <a href="{{ route('guest.booking') }}"
+                                   title="{{ $spot['code'] }} ({{ $area['name'] }}) - {{ $isOccupied ? 'Terisi / Perawatan' : 'Tersedia - Rp ' . number_format($spot['price'], 0, ',', '.') . '/malam' }}"
+                                   style="left: {{ $spot['x'] }}%; top: {{ $spot['y'] }}%; transform: translate(-50%, -50%);"
+                                   class="absolute z-20 w-[4.6%] h-[7%] min-w-[24px] min-h-[28px] rounded-xl flex items-start justify-end p-0.5 transition {{ $isOccupied ? 'ring-2 ring-red-500/80 bg-red-500/15' : 'hover:ring-2 hover:ring-[#4ADE80] hover:bg-[#4ADE80]/20' }}">
+                                    <span class="w-2.5 h-2.5 rounded-full border border-white shadow-xs {{ $isOccupied ? 'bg-red-500' : 'bg-[#22C55E]' }}"></span>
+                                </a>
+                            @endforeach
+                        @endforeach
+                    </div>
 
-                            <!-- Star Rating -->
-                            <div class="flex items-center gap-0.5 mt-2">
-                                <i class="fa-solid fa-star text-amber-400 text-[10px]"></i>
-                                <i class="fa-solid fa-star text-amber-400 text-[10px]"></i>
-                                <i class="fa-solid fa-star text-amber-400 text-[10px]"></i>
-                                <i class="fa-solid fa-star text-amber-400 text-[10px]"></i>
-                                <i class="fa-solid fa-star text-amber-400 text-[10px]"></i>
-                                <span class="text-[11px] font-medium text-gray-600 ml-1">
-                                    {{ $item['rating'] }} ({{ $item['reviews_count'] }})
-                                </span>
-                            </div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-white">
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-emerald-100">
+                            <span class="inline-flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-[#22C55E] inline-block"></span>
+                                Tersedia
+                            </span>
+                            <span class="inline-flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-[#EF4444] inline-block"></span>
+                                Terisi / Perawatan
+                            </span>
                         </div>
 
-                        <!-- Price & + Sewa Link -->
-                        <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
-                            <span class="text-xs sm:text-sm font-extrabold text-gray-900">
-                                Rp {{ number_format($item['price'], 0, ',', '.') }}
+                        <div id="home-area-info" class="text-xs text-emerald-100 flex flex-wrap items-center gap-2">
+                            <span class="font-bold text-white" id="home-area-name">{{ $areas[$defaultArea]['name'] }}</span>
+                            @if(!empty($areas[$defaultArea]['subtitle']))
+                                <span class="text-emerald-200/80" id="home-area-subtitle">&bull; {{ $areas[$defaultArea]['subtitle'] }}</span>
+                            @else
+                                <span class="text-emerald-200/80" id="home-area-subtitle"></span>
+                            @endif
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 font-bold text-[#86EFAC]" id="home-area-price">
+                                Rp {{ number_format($areas[$defaultArea]['price'], 0, ',', '.') }} / malam
                             </span>
-                            <a href="{{ route('guest.booking') }}"
-                               class="px-3 py-1.5 rounded-full bg-[#144525] hover:bg-[#0D331A] text-white text-[11px] font-semibold transition shrink-0 flex items-center gap-1">
-                                <span>+ Sewa</span>
-                            </a>
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#22C55E]/20 text-[#86EFAC] font-semibold" id="home-area-avail"></span>
                         </div>
                     </div>
-                @endforeach
+                </div>
+            @endif
+        </div>
+
+        <!-- Equipment Catalog (Strictly from Database) -->
+        <div>
+            <div class="text-center max-w-2xl mx-auto">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+                    Katalog Peralatan Camping
+                </h2>
+                <div class="mt-3 inline-flex items-start justify-center gap-2 text-xs sm:text-sm text-[#15803D] leading-relaxed">
+                    <i class="fa-solid fa-circle-info mt-0.5 text-sm shrink-0"></i>
+                    <span>
+                        Daftar perlengkapan dan tarif sewa ditampilkan sesuai ketersediaan stok aktif di gudang CampEase.
+                    </span>
+                </div>
             </div>
 
-            <!-- Empty Filter State -->
-            <div id="empty-catalog-state" class="hidden text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200 mt-4">
-                <i class="fa-solid fa-campground text-3xl text-gray-300 mb-2"></i>
-                <p class="text-sm font-semibold text-gray-600">Peralatan tidak ditemukan</p>
-                <p class="text-xs text-gray-400 mt-1">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
-            </div>
+            @php
+                $categories = collect($equipments)->pluck('category')->filter()->unique()->values();
+            @endphp
+
+            @if(empty($equipments))
+                <div class="mt-8 bg-[#F8FAFC] border border-dashed border-gray-300 rounded-2xl p-10 text-center">
+                    <i class="fa-solid fa-campground text-3xl text-gray-300 mb-3"></i>
+                    <p class="text-sm font-bold text-gray-700">Belum ada peralatan camping yang tersedia</p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Peralatan siap sewa akan tampil di sini setelah ditambahkan dan diaktifkan oleh admin.
+                    </p>
+                </div>
+            @else
+                <!-- Filter Tabs & Search Bar -->
+                <div class="mt-8 bg-white rounded-2xl border border-gray-200 shadow-xs p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <!-- Dynamic Category Pills -->
+                    <div class="flex flex-wrap items-center gap-2" id="category-filters">
+                        <button type="button" data-category="all"
+                                class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-[#144525] text-white shadow-xs">
+                            Semua Peralatan
+                        </button>
+                        @foreach($categories as $category)
+                            <button type="button" data-category="{{ $category }}"
+                                    class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
+                                {{ $category }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="relative w-full sm:w-72">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                        <input type="text" id="equipment-search"
+                               placeholder="Cari peralatan camping..."
+                               class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-gray-200 focus:border-[#144525] focus:ring-2 focus:ring-[#144525]/15 outline-hidden text-gray-800 placeholder:text-gray-400">
+                    </div>
+                </div>
+
+                <!-- Equipment Catalog Grid -->
+                <div class="mt-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="equipment-grid">
+                        @foreach($equipments as $item)
+                            <div class="equipment-card bg-white rounded-xl border border-gray-200 p-3.5 shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                                 data-id="{{ $item['id'] }}"
+                                 data-name="{{ strtolower($item['name']) }}"
+                                 data-category="{{ $item['category'] }}"
+                                 data-specs="{{ strtolower($item['specs']) }}">
+                                <div>
+                                    <!-- Product Image -->
+                                    <div class="h-36 bg-gray-50 rounded-lg overflow-hidden mb-3 flex items-center justify-center border border-gray-100">
+                                        <img src="{{ $item['image'] }}"
+                                             alt="{{ $item['name'] }}"
+                                             class="w-full h-full object-cover hover:scale-105 transition duration-300">
+                                    </div>
+
+                                    <!-- Category & Stock -->
+                                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                                        <span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-[10px] font-semibold">
+                                            {{ $item['category'] }}
+                                        </span>
+                                        @if(($item['stock_ready'] ?? 0) > 0)
+                                            <span class="px-2 py-0.5 rounded-md bg-[#ECFDF5] text-[#065F46] text-[10px] font-bold">
+                                                Stok: {{ $item['stock_ready'] }}
+                                            </span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold">
+                                                Stok habis
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    <!-- Title & Specs -->
+                                    <h3 class="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
+                                        {{ $item['name'] }}
+                                    </h3>
+                                    <p class="text-[11px] text-gray-500 mt-1">
+                                        {{ $item['specs'] }}
+                                    </p>
+                                </div>
+
+                                <!-- Price & + Sewa Link -->
+                                <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-xs sm:text-sm font-extrabold text-gray-900">
+                                            Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                        </span>
+                                        <span class="text-[10px] text-gray-400">/hari</span>
+                                    </div>
+                                    @if(($item['stock_ready'] ?? 0) > 0)
+                                        <a href="{{ route('guest.booking') }}"
+                                           class="px-3 py-1.5 rounded-full bg-[#144525] hover:bg-[#0D331A] text-white text-[11px] font-semibold transition shrink-0 flex items-center gap-1">
+                                            <span>+ Sewa</span>
+                                        </a>
+                                    @else
+                                        <span class="px-3 py-1.5 rounded-full bg-gray-100 text-gray-400 text-[11px] font-semibold shrink-0 cursor-not-allowed">
+                                            Habis
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <!-- Empty Filter State -->
+                    <div id="empty-catalog-state" class="hidden text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200 mt-4">
+                        <i class="fa-solid fa-campground text-3xl text-gray-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-gray-600">Peralatan tidak ditemukan</p>
+                        <p class="text-xs text-gray-400 mt-1">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 </section>
@@ -171,12 +287,50 @@
 
 @push('scripts')
 <script>
+    const HOME_AREAS = @json($areas);
+    const HOME_OCCUPIED = new Set(@json($occupiedSpots));
+
+    function selectHomeMapArea(areaKey) {
+        const area = HOME_AREAS[areaKey];
+        if (!area) return;
+
+        document.querySelectorAll('.home-area-pill').forEach((btn) => {
+            const key = btn.getAttribute('data-home-area-btn');
+            if (key === areaKey) {
+                btn.className = 'home-area-pill absolute z-10 px-2.5 sm:px-3.5 py-1 rounded-full text-[10px] sm:text-xs font-bold transition cursor-pointer shadow-md border bg-[#FACC15] text-[#0A1F12] border-yellow-200 scale-105';
+            } else {
+                btn.className = 'home-area-pill absolute z-10 px-2.5 sm:px-3.5 py-1 rounded-full text-[10px] sm:text-xs font-bold transition cursor-pointer shadow-md border bg-[#1D4A27]/95 text-white border-white/25 hover:bg-[#296837]';
+            }
+        });
+
+        const totalSpots = (area.spots || []).length;
+        const availableSpots = (area.spots || []).filter(s => !HOME_OCCUPIED.has(s.code)).length;
+
+        const nameEl = document.getElementById('home-area-name');
+        const subEl = document.getElementById('home-area-subtitle');
+        const priceEl = document.getElementById('home-area-price');
+        const availEl = document.getElementById('home-area-avail');
+
+        if (nameEl) nameEl.textContent = area.name;
+        if (subEl) subEl.textContent = area.subtitle ? '• ' + area.subtitle : '';
+        if (priceEl) priceEl.textContent = 'Rp ' + Math.round(area.price).toLocaleString('id-ID') + ' / malam';
+        if (availEl) availEl.textContent = `${availableSpots} / ${totalSpots} kavling tersedia`;
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
-        let activeCategory = 'all';
+        const firstKey = @json($defaultArea);
+        if (firstKey) {
+            selectHomeMapArea(firstKey);
+        }
+
         const searchInput = document.getElementById('equipment-search');
         const filterBtns = document.querySelectorAll('.filter-btn');
         const cards = document.querySelectorAll('.equipment-card');
         const emptyState = document.getElementById('empty-catalog-state');
+
+        if (!searchInput || !emptyState) return;
+
+        let activeCategory = 'all';
 
         function applyFilters() {
             const query = searchInput.value.trim().toLowerCase();

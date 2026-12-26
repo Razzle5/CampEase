@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Accommodation;
-use App\Models\Booking;
 use App\Models\CampingSpot;
 use App\Models\Equipment;
 use App\Models\EquipmentRental;
@@ -20,150 +19,60 @@ use Illuminate\View\View;
 class HomeController extends Controller
 {
     /**
-     * Catalog of camping equipment available for rent on the landing page.
+     * Catalog of active camping equipment from the database.
      *
      * @return array<int, array<string, mixed>>
      */
     private function getEquipmentCatalog(): array
     {
         try {
-            if (Schema::hasTable('equipments') && Equipment::where('is_active', true)->exists()) {
-                return Equipment::where('is_active', true)
-                    ->orderBy('code')
-                    ->get()
-                    ->map(function (Equipment $eq) {
-                        $rawImg = trim((string) $eq->image);
-                        if ($rawImg === '' || $rawImg === '/storage' || $rawImg === '/storage/') {
-                            $img = 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80';
-                        } else {
-                            $img = (! str_starts_with($rawImg, 'http') && ! str_starts_with($rawImg, '/'))
-                                ? '/'.ltrim($rawImg, '/')
-                                : $rawImg;
-                        }
-
-                        return [
-                            'id' => $eq->slug,
-                            'name' => $eq->name,
-                            'category' => $eq->category,
-                            'specs' => $eq->specs ?? 'Tahan Air • Mudah Dipasang • Ringan',
-                            'rating' => 4.8,
-                            'reviews_count' => 128,
-                            'price' => (int) $eq->price_per_day,
-                            'cart_price' => (int) $eq->price_per_day,
-                            'stock_ready' => $eq->ready_stock,
-                            'image' => $img,
-                            'icon_type' => 'tent',
-                        ];
-                    })
-                    ->all();
+            if (! Schema::hasTable('equipments')) {
+                return [];
             }
-        } catch (\Throwable $e) {
-            // Fall back to default static catalog when DB is offline
-        }
 
-        return [
-            [
-                'id' => 'kompor-camping-lipat',
-                'name' => 'Kompor Camping Lipat',
-                'category' => 'Masak & Logistik',
-                'specs' => 'Tahan Air • Mudah Dipasang • Ringan',
-                'rating' => 4.8,
-                'reviews_count' => 128,
-                'price' => 100000,
-                'cart_price' => 100000,
-                'image' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'stove',
-            ],
-            [
-                'id' => 'tenda-camping-dome-4',
-                'name' => 'Tenda Camping Dome 4 Orang',
-                'category' => 'Alat Tidur',
-                'specs' => 'Tahan Air • Mudah Dipasang • Ringan',
-                'rating' => 4.8,
-                'reviews_count' => 128,
-                'price' => 100000,
-                'cart_price' => 100000,
-                'image' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'tent',
-            ],
-            [
-                'id' => 'meja-lipat-camping',
-                'name' => 'Meja Lipat Camping',
-                'category' => 'Masak & Logistik',
-                'specs' => 'Tahan Air • Mudah Dipasang • Ringan',
-                'rating' => 4.8,
-                'reviews_count' => 128,
-                'price' => 100000,
-                'cart_price' => 50000,
-                'image' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'table',
-            ],
-            [
-                'id' => 'sleeping-bag-polar',
-                'name' => 'Sleeping Bag Polar',
-                'category' => 'Alat Tidur',
-                'specs' => 'Hangat • Ringan • Anti Lembab',
-                'rating' => 4.9,
-                'reviews_count' => 94,
-                'price' => 35000,
-                'cart_price' => 35000,
-                'image' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'sleeping-bag',
-            ],
-            [
-                'id' => 'matras-camping-foil',
-                'name' => 'Matras Camping Foil',
-                'category' => 'Alat Tidur',
-                'specs' => 'Tahan Air • Empuk • Ringan',
-                'rating' => 4.7,
-                'reviews_count' => 76,
-                'price' => 25000,
-                'cart_price' => 25000,
-                'image' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'mat',
-            ],
-            [
-                'id' => 'nesting-cooking-set',
-                'name' => 'Nesting Cooking Set',
-                'category' => 'Masak & Logistik',
-                'specs' => 'Anti Lengket • Kompak • Ringan',
-                'rating' => 4.8,
-                'reviews_count' => 112,
-                'price' => 45000,
-                'cart_price' => 45000,
-                'image' => 'https://images.unsplash.com/photo-1525811902-f2342640856e?auto=format&fit=crop&w=400&q=80',
-                'icon_type' => 'cooking',
-            ],
-        ];
+            return Equipment::where('is_active', true)
+                ->orderBy('code')
+                ->get()
+                ->map(function (Equipment $eq): array {
+                    $rawImg = trim((string) $eq->image);
+                    if ($rawImg === '' || $rawImg === '/storage' || $rawImg === '/storage/') {
+                        $img = 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80';
+                    } else {
+                        $img = (! str_starts_with($rawImg, 'http') && ! str_starts_with($rawImg, '/'))
+                            ? '/'.ltrim($rawImg, '/')
+                            : $rawImg;
+                    }
+
+                    return [
+                        'id' => $eq->slug,
+                        'code' => $eq->code,
+                        'name' => $eq->name,
+                        'category' => $eq->category,
+                        'specs' => $eq->specs ?: 'Perlengkapan camping siap sewa',
+                        'price' => (int) $eq->price_per_day,
+                        'cart_price' => (int) $eq->price_per_day,
+                        'stock_ready' => $eq->ready_stock,
+                        'image' => $img,
+                    ];
+                })
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     public function index(): View
     {
         $equipments = $this->getEquipmentCatalog();
-
-        $campingZones = [
-            ['code' => 'E-002', 'name' => 'Zona E-002 (Standard Camp)', 'price' => 100000],
-            ['code' => 'E-005', 'name' => 'Zona E-005 (Hilltop View)', 'price' => 125000],
-            ['code' => 'G-001', 'name' => 'Zona G-001 (Pine Glamping)', 'price' => 250000],
-        ];
-
-        $activeBooking = null;
-        try {
-            if (Auth::check()) {
-                $activeBooking = Booking::with('accommodation')
-                    ->where('user_id', Auth::id())
-                    ->whereIn('booking_status', ['Confirmed', 'Checked In', 'Menunggu Pembayaran', 'Menunggu Verifikasi', 'Pending'])
-                    ->latest()
-                    ->first();
-            }
-        } catch (\Throwable $e) {
-            // Gracefully fall back to default zone preview if DB is not yet running
-        }
+        $areas = $this->getCampingAreasConfig();
+        $occupiedSpots = $this->getOccupiedSpotCodes();
+        $defaultArea = array_key_first($areas);
 
         return view('guest.home', compact(
             'equipments',
-            'campingZones',
-            'activeBooking'
+            'areas',
+            'occupiedSpots',
+            'defaultArea'
         ));
     }
 
@@ -276,84 +185,61 @@ class HomeController extends Controller
     }
 
     /**
-     * Configuration for Gunung Lestari Camping Ground interactive map (25 spots across Areas A - E).
+     * Build camping areas and map hotspots strictly from database CampingSpot records.
      *
      * @return array<string, array<string, mixed>>
      */
     private function getCampingAreasConfig(): array
     {
-        return [
-            'A' => [
-                'code' => 'A',
-                'name' => 'Camping A',
-                'subtitle' => 'Sunrise Ridge & Lake East',
-                'price' => 150000,
-                'label_pos' => ['x' => 77.5, 'y' => 12.2],
-                'spots' => [
-                    ['code' => 'A-001', 'x' => 73.2, 'y' => 18.0],
-                    ['code' => 'A-002', 'x' => 77.5, 'y' => 18.0],
-                    ['code' => 'A-003', 'x' => 81.8, 'y' => 18.0],
-                    ['code' => 'A-004', 'x' => 75.3, 'y' => 24.5],
-                    ['code' => 'A-005', 'x' => 79.7, 'y' => 24.5],
-                ],
-            ],
-            'B' => [
-                'code' => 'B',
-                'name' => 'Camping B',
-                'subtitle' => 'Pine Forest North',
-                'price' => 125000,
-                'label_pos' => ['x' => 32.0, 'y' => 9.8],
-                'spots' => [
-                    ['code' => 'B-001', 'x' => 27.5, 'y' => 15.5],
-                    ['code' => 'B-002', 'x' => 32.0, 'y' => 15.5],
-                    ['code' => 'B-003', 'x' => 36.2, 'y' => 15.5],
-                    ['code' => 'B-004', 'x' => 29.8, 'y' => 21.5],
-                    ['code' => 'B-005', 'x' => 34.2, 'y' => 21.5],
-                ],
-            ],
-            'C' => [
-                'code' => 'C',
-                'name' => 'Camping C',
-                'subtitle' => 'Lakeside Shore',
-                'price' => 135000,
-                'label_pos' => ['x' => 72.5, 'y' => 42.2],
-                'spots' => [
-                    ['code' => 'C-001', 'x' => 68.2, 'y' => 47.0],
-                    ['code' => 'C-002', 'x' => 72.5, 'y' => 47.0],
-                    ['code' => 'C-003', 'x' => 76.8, 'y' => 47.0],
-                    ['code' => 'C-004', 'x' => 70.3, 'y' => 53.2],
-                    ['code' => 'C-005', 'x' => 74.7, 'y' => 53.2],
-                ],
-            ],
-            'D' => [
-                'code' => 'D',
-                'name' => 'Camping D',
-                'subtitle' => 'Creek & Bridge Valley',
-                'price' => 120000,
-                'label_pos' => ['x' => 21.5, 'y' => 32.8],
-                'spots' => [
-                    ['code' => 'D-001', 'x' => 17.0, 'y' => 38.2],
-                    ['code' => 'D-002', 'x' => 21.4, 'y' => 38.2],
-                    ['code' => 'D-003', 'x' => 25.7, 'y' => 38.2],
-                    ['code' => 'D-004', 'x' => 19.2, 'y' => 44.2],
-                    ['code' => 'D-005', 'x' => 23.6, 'y' => 44.2],
-                ],
-            ],
-            'E' => [
-                'code' => 'E',
-                'name' => 'Camping E',
-                'subtitle' => 'Basecamp & Coastal Breeze',
-                'price' => 100000,
-                'label_pos' => ['x' => 59.0, 'y' => 59.6],
-                'spots' => [
-                    ['code' => 'E-001', 'x' => 54.8, 'y' => 64.5],
-                    ['code' => 'E-002', 'x' => 59.1, 'y' => 64.5],
-                    ['code' => 'E-003', 'x' => 63.4, 'y' => 64.5],
-                    ['code' => 'E-004', 'x' => 57.0, 'y' => 70.5],
-                    ['code' => 'E-005', 'x' => 61.3, 'y' => 70.5],
-                ],
-            ],
-        ];
+        try {
+            if (! Schema::hasTable('camping_spots')) {
+                return [];
+            }
+
+            $spots = CampingSpot::orderBy('area_code')
+                ->orderBy('code')
+                ->get();
+
+            if ($spots->isEmpty()) {
+                return [];
+            }
+
+            $presetLabelPos = [
+                'A' => ['x' => 77.5, 'y' => 12.2],
+                'B' => ['x' => 32.0, 'y' => 9.8],
+                'C' => ['x' => 72.5, 'y' => 42.2],
+                'D' => ['x' => 21.5, 'y' => 32.8],
+                'E' => ['x' => 59.0, 'y' => 59.6],
+            ];
+
+            return $spots->groupBy('area_code')
+                ->map(function ($areaSpots, string $areaCode) use ($presetLabelPos): array {
+                    $first = $areaSpots->first();
+                    $avgX = round((float) $areaSpots->avg('pos_x'), 1);
+                    $minY = (float) $areaSpots->min('pos_y');
+
+                    return [
+                        'code' => $areaCode,
+                        'name' => $first->area_name ?: "Camping {$areaCode}",
+                        'subtitle' => $first->area_subtitle ?: '',
+                        'price' => (int) $first->price_per_night,
+                        'label_pos' => $presetLabelPos[$areaCode] ?? [
+                            'x' => $avgX > 0 ? $avgX : 50.0,
+                            'y' => max(8.0, round($minY - 5.5, 1)),
+                        ],
+                        'spots' => $areaSpots->map(fn (CampingSpot $spot): array => [
+                            'code' => $spot->code,
+                            'x' => (float) $spot->pos_x,
+                            'y' => (float) $spot->pos_y,
+                            'price' => (int) $spot->price_per_night,
+                            'status' => $spot->status,
+                        ])->values()->all(),
+                    ];
+                })
+                ->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /**
@@ -366,12 +252,10 @@ class HomeController extends Controller
         $occupied = [];
 
         try {
-            if (Schema::hasTable('camping_spots') && CampingSpot::exists()) {
+            if (Schema::hasTable('camping_spots')) {
                 $occupied = CampingSpot::whereIn('status', ['occupied', 'maintenance'])
                     ->pluck('code')
                     ->all();
-            } else {
-                $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
             }
 
             if (Schema::hasTable('spot_bookings')) {
@@ -383,8 +267,7 @@ class HomeController extends Controller
                 $occupied = array_values(array_unique(array_merge($occupied, $booked)));
             }
         } catch (\Throwable $e) {
-            // Gracefully fall back to default occupied spots when DB is offline
-            $occupied = ['E-003', 'E-005', 'A-004', 'C-002'];
+            return [];
         }
 
         return $occupied;
@@ -395,7 +278,7 @@ class HomeController extends Controller
         $areas = $this->getCampingAreasConfig();
         $occupiedSpots = $this->getOccupiedSpotCodes();
         $guestFeePerPerson = 20000;
-        $defaultArea = 'E';
+        $defaultArea = array_key_first($areas);
         $equipments = $this->getEquipmentCatalog();
         $pendingSpotDraft = session('pending_spot_draft');
 
