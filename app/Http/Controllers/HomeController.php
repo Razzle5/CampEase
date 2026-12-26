@@ -70,7 +70,7 @@ class HomeController extends Controller
     }
 
     /**
-     * Build photo-card summaries for each camping area present in the database.
+     * Build photo gallery data for Camping A through D from database CampingSpot records.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -81,7 +81,8 @@ class HomeController extends Controller
                 return [];
             }
 
-            $spots = CampingSpot::orderBy('area_code')
+            $spots = CampingSpot::whereIn('area_code', ['A', 'B', 'C', 'D'])
+                ->orderBy('area_code')
                 ->orderBy('code')
                 ->get();
 
@@ -89,30 +90,88 @@ class HomeController extends Controller
                 return [];
             }
 
-            $occupiedSet = array_flip($this->getOccupiedSpotCodes());
-
-            $zonePhotos = [
-                'A' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80',
-                'B' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=80',
-                'C' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=800&q=80',
-                'D' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=800&q=80',
-                'E' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=800&q=80',
+            $zoneGalleries = [
+                'A' => [
+                    'cover' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=900&q=80',
+                    'photos' => [
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Pemandangan tenda di area punggungan timur saat matahari terbit.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Lanskap perbukitan terbuka yang menghadap ke sisi timur danau.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Suasana malam dan langit senja dari area perkemahan A.',
+                        ],
+                    ],
+                ],
+                'B' => [
+                    'cover' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=900&q=80',
+                    'photos' => [
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Area berkumpul dan api unggun di bawah tajuk hutan pinus utara.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Suasana hutan pinus yang teduh dan berkabut saat pagi hari.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Hamparan kavling tenda di sela pepohonan rindang area B.',
+                        ],
+                    ],
+                ],
+                'C' => [
+                    'cover' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=900&q=80',
+                    'photos' => [
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Area perkemahan tepi danau dengan akses langsung ke pesisir air.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Panorama danau dan pantulan perbukitan dari sisi area C.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1525811902-f2342640856e?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Suasana sore yang tenang untuk bersantai di tepi perairan.',
+                        ],
+                    ],
+                ],
+                'D' => [
+                    'cover' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=900&q=80',
+                    'photos' => [
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Area lembah hijau dekat aliran sungai kecil dan jembatan kayu.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1441974231531-c6227db7b36b?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Pemandangan pepohonan rimbun dan cahaya pagi di area lembah D.',
+                        ],
+                        [
+                            'url' => 'https://images.unsplash.com/photo-1492648272180-61e45a8d98a7?auto=format&fit=crop&w=1200&q=80',
+                            'caption' => 'Suasana malam yang tenang di kawasan perkemahan D.',
+                        ],
+                    ],
+                ],
             ];
 
             return $spots->groupBy('area_code')
-                ->map(function ($areaSpots, string $areaCode) use ($occupiedSet, $zonePhotos): array {
+                ->map(function ($areaSpots, string $areaCode) use ($zoneGalleries): array {
                     $first = $areaSpots->first();
-                    $total = $areaSpots->count();
-                    $available = $areaSpots->filter(fn (CampingSpot $s): bool => ! isset($occupiedSet[$s->code]))->count();
+                    $gallery = $zoneGalleries[$areaCode] ?? $zoneGalleries['A'];
 
                     return [
                         'code' => $areaCode,
-                        'name' => $first->area_name ?: "Area Camping {$areaCode}",
+                        'name' => 'Camping '.$areaCode,
                         'subtitle' => $first->area_subtitle ?: 'Area Camping Gunung Lestari',
-                        'price' => (int) $first->price_per_night,
-                        'total_spots' => $total,
-                        'available_spots' => $available,
-                        'image' => $zonePhotos[$areaCode] ?? $zonePhotos['A'],
+                        'cover' => $gallery['cover'],
+                        'photos' => $gallery['photos'],
                     ];
                 })
                 ->values()

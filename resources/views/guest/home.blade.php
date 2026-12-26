@@ -67,19 +67,19 @@
 <section class="bg-white py-12 lg:py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
 
-        <!-- Foto Zona Area Camping (Strictly from Database) -->
+        <!-- Galeri Camping A sampai D -->
         <div>
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#BBF7D0] text-[#144525] text-xs font-bold mb-2">
-                        <i class="fa-solid fa-mountain-sun"></i>
-                        <span>Zona Area Camping</span>
+                        <i class="fa-solid fa-images"></i>
+                        <span>Galeri Area Camping</span>
                     </span>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-                        Pilihan Zona Gunung Lestari Camping Ground
+                        Galeri Pemandangan Camping A sampai D
                     </h2>
                     <p class="mt-1 text-xs sm:text-sm text-gray-600">
-                        Kenali suasana setiap zona perkemahan sebelum memilih titik tenda di menu Booking.
+                        Klik salah satu kartu area untuk melihat foto pemandangan lokasi camping.
                     </p>
                 </div>
 
@@ -93,46 +93,37 @@
             @if(empty($zones))
                 <div class="bg-[#F8FAFC] border border-dashed border-gray-300 rounded-2xl p-8 sm:p-10 text-center">
                     <i class="fa-solid fa-images text-3xl text-gray-300 mb-3"></i>
-                    <p class="text-sm font-bold text-gray-700">Belum ada data zona camping yang tersedia</p>
+                    <p class="text-sm font-bold text-gray-700">Belum ada data galeri camping yang tersedia</p>
                     <p class="text-xs text-gray-500 mt-1">
-                        Foto dan informasi zona akan tampil otomatis setelah data kavling ditambahkan di panel admin.
+                        Kartu galeri Camping A sampai D akan tampil setelah data zona tersedia di database.
                     </p>
                 </div>
             @else
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     @foreach($zones as $zone)
-                        <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between">
-                            <div>
-                                <div class="relative h-40 bg-gray-100 overflow-hidden">
-                                    <img src="{{ $zone['image'] }}"
-                                         alt="{{ $zone['name'] }}"
-                                         class="w-full h-full object-cover hover:scale-105 transition duration-300">
-                                    <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"></div>
-                                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#144525]/90 text-white text-[10px] font-bold">
-                                        Zona {{ $zone['code'] }}
-                                    </span>
-                                    <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-white/90 text-[#065F46] text-[10px] font-bold">
-                                        {{ $zone['available_spots'] }}/{{ $zone['total_spots'] }} tersedia
-                                    </span>
-                                </div>
+                        <button type="button"
+                                onclick="openZoneGalleryModal('{{ $zone['code'] }}')"
+                                class="group relative aspect-[4/3] w-full rounded-2xl overflow-hidden border border-gray-200 bg-gray-900 text-left shadow-xs hover:shadow-lg transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525] focus:ring-offset-2">
+                            <img src="{{ $zone['cover'] }}"
+                                 alt="Galeri {{ $zone['name'] }}"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <div class="absolute inset-0 bg-gradient-to-t from-[#091B10]/90 via-[#091B10]/35 to-black/15"></div>
 
-                                <div class="p-3.5">
-                                    <h3 class="text-sm font-bold text-gray-900 leading-snug">{{ $zone['name'] }}</h3>
-                                    <p class="text-[11px] text-gray-500 mt-0.5">{{ $zone['subtitle'] }}</p>
-                                </div>
-                            </div>
+                            <span class="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#091B10]/80 text-white text-[11px] font-semibold border border-white/15">
+                                <i class="fa-regular fa-images text-[10px]"></i>
+                                <span>{{ count($zone['photos']) }} Foto</span>
+                            </span>
 
-                            <div class="px-3.5 pb-3.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <div class="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2">
                                 <div>
-                                    <span class="text-xs font-extrabold text-gray-900">Rp {{ number_format($zone['price'], 0, ',', '.') }}</span>
-                                    <span class="text-[10px] text-gray-400">/malam</span>
+                                    <h3 class="text-lg font-extrabold text-white leading-tight">{{ $zone['name'] }}</h3>
+                                    <p class="text-xs text-[#D1FAE5] mt-0.5">{{ $zone['subtitle'] }}</p>
                                 </div>
-                                <a href="{{ route('guest.booking') }}"
-                                   class="text-[11px] font-bold text-[#144525] hover:underline">
-                                    Booking &rarr;
-                                </a>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#144525] text-white text-[11px] font-semibold shrink-0 group-hover:bg-[#1B5E32] transition">
+                                    <span>Lihat Foto</span>
+                                </span>
                             </div>
-                        </div>
+                        </button>
                     @endforeach
                 </div>
             @endif
@@ -266,11 +257,154 @@
         </div>
     </div>
 </section>
+
+<!-- Modal Card Foto Pemandangan Camping A-D -->
+<div id="zone-gallery-modal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-zone-title"
+     class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden border border-gray-200">
+        <!-- Modal Header -->
+        <div class="bg-[#144525] text-white px-5 py-4 flex items-center justify-between gap-4">
+            <div>
+                <h3 id="modal-zone-title" class="text-base sm:text-lg font-extrabold leading-tight">Camping A</h3>
+                <p id="modal-zone-subtitle" class="text-xs text-[#D1FAE5] mt-0.5"></p>
+            </div>
+            <button type="button"
+                    onclick="closeZoneGalleryModal()"
+                    aria-label="Tutup galeri"
+                    class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-white">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <!-- Main Photo Card -->
+        <div class="p-4 sm:p-5 space-y-4">
+            <div class="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-gray-900 border border-gray-200">
+                <img id="modal-main-photo" src="" alt="Pemandangan area camping" class="w-full h-full object-cover">
+
+                <button type="button"
+                        onclick="stepZonePhoto(-1)"
+                        aria-label="Foto sebelumnya"
+                        class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#091B10]/80 hover:bg-[#091B10] text-white flex items-center justify-center transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-white">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+                <button type="button"
+                        onclick="stepZonePhoto(1)"
+                        aria-label="Foto berikutnya"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#091B10]/80 hover:bg-[#091B10] text-white flex items-center justify-center transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-white">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p id="modal-photo-caption" class="text-xs sm:text-sm font-medium text-gray-700"></p>
+                <span id="modal-photo-counter" class="text-xs font-bold text-[#144525] shrink-0"></span>
+            </div>
+
+            <!-- Scenic Thumbnails -->
+            <div id="modal-thumbnails" class="grid grid-cols-3 gap-3"></div>
+
+            <!-- Modal Footer -->
+            <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-3">
+                <button type="button"
+                        onclick="closeZoneGalleryModal()"
+                        class="px-4 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer">
+                    Tutup
+                </button>
+                <a href="{{ route('guest.booking') }}"
+                   class="px-4 py-2 rounded-xl bg-[#144525] hover:bg-[#0D331A] text-white text-xs font-bold transition">
+                    Pilih Area Ini di Booking
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
+    const ZONE_GALLERIES = @json($zones);
+    let currentModalZone = null;
+    let currentPhotoIdx = 0;
+
+    function openZoneGalleryModal(zoneCode) {
+        const zone = ZONE_GALLERIES.find(z => z.code === zoneCode);
+        if (!zone || !zone.photos || zone.photos.length === 0) return;
+
+        currentModalZone = zone;
+        currentPhotoIdx = 0;
+
+        document.getElementById('modal-zone-title').textContent = zone.name;
+        document.getElementById('modal-zone-subtitle').textContent = zone.subtitle || '';
+        renderModalPhoto();
+
+        const modal = document.getElementById('zone-gallery-modal');
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeZoneGalleryModal() {
+        const modal = document.getElementById('zone-gallery-modal');
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        currentModalZone = null;
+    }
+
+    function stepZonePhoto(delta) {
+        if (!currentModalZone || !currentModalZone.photos.length) return;
+        const len = currentModalZone.photos.length;
+        currentPhotoIdx = (currentPhotoIdx + delta + len) % len;
+        renderModalPhoto();
+    }
+
+    function selectModalPhoto(index) {
+        if (!currentModalZone || !currentModalZone.photos[index]) return;
+        currentPhotoIdx = index;
+        renderModalPhoto();
+    }
+
+    function renderModalPhoto() {
+        if (!currentModalZone) return;
+        const photos = currentModalZone.photos;
+        const active = photos[currentPhotoIdx];
+
+        const mainImg = document.getElementById('modal-main-photo');
+        mainImg.src = active.url;
+        mainImg.alt = `${currentModalZone.name} - ${active.caption}`;
+
+        document.getElementById('modal-photo-caption').textContent = active.caption;
+        document.getElementById('modal-photo-counter').textContent = `Foto ${currentPhotoIdx + 1} dari ${photos.length}`;
+
+        const thumbsEl = document.getElementById('modal-thumbnails');
+        thumbsEl.innerHTML = photos.map((photo, idx) => `
+            <button type="button"
+                    onclick="selectModalPhoto(${idx})"
+                    aria-label="Tampilkan foto ${idx + 1}"
+                    class="relative aspect-[4/3] rounded-lg overflow-hidden border-2 transition cursor-pointer ${idx === currentPhotoIdx ? 'border-[#144525] ring-2 ring-[#144525]/25' : 'border-transparent opacity-70 hover:opacity-100'}">
+                <img src="${photo.url}" alt="${photo.caption}" class="w-full h-full object-cover">
+            </button>
+        `).join('');
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        const modal = document.getElementById('zone-gallery-modal');
+        if (modal) {
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) {
+                    closeZoneGalleryModal();
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (!currentModalZone) return;
+            if (e.key === 'Escape') closeZoneGalleryModal();
+            if (e.key === 'ArrowLeft') stepZonePhoto(-1);
+            if (e.key === 'ArrowRight') stepZonePhoto(1);
+        });
+
         const searchInput = document.getElementById('equipment-search');
         const filterBtns = document.querySelectorAll('.filter-btn');
         const cards = document.querySelectorAll('.equipment-card');

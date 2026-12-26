@@ -18,7 +18,7 @@ class CatalogDataTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertDontSee('images/camping-map.jpg')
-            ->assertSee('Belum ada data zona camping yang tersedia')
+            ->assertSee('Belum ada data galeri camping yang tersedia')
             ->assertSee('Belum ada peralatan camping yang tersedia')
             ->assertDontSee('Kompor Camping Lipat')
             ->assertDontSee('Sleeping Bag Polar')
@@ -65,18 +65,20 @@ class CatalogDataTest extends TestCase
         $bookRes->assertSessionHas('pending_spot_draft.spot_code', 'B-004');
     }
 
-    public function test_home_catalog_renders_zone_photos_and_real_equipment_from_database(): void
+    public function test_home_catalog_renders_camping_a_to_d_gallery_cards_with_modal_and_real_equipment(): void
     {
-        CampingSpot::create([
-            'area_code' => 'A',
-            'area_name' => 'Area Camping A',
-            'area_subtitle' => 'Sunrise Ridge',
-            'code' => 'A-001',
-            'price_per_night' => 175000,
-            'status' => 'available',
-            'pos_x' => 73.2,
-            'pos_y' => 18.0,
-        ]);
+        foreach (['A', 'B', 'C', 'D', 'E'] as $area) {
+            CampingSpot::create([
+                'area_code' => $area,
+                'area_name' => "Area Camping {$area}",
+                'area_subtitle' => "Panorama {$area}",
+                'code' => "{$area}-001",
+                'price_per_night' => 150000,
+                'status' => 'available',
+                'pos_x' => 50,
+                'pos_y' => 50,
+            ]);
+        }
 
         Equipment::create([
             'code' => 'EQ-99',
@@ -94,10 +96,13 @@ class CatalogDataTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertDontSee('images/camping-map.jpg')
-            ->assertSee('Area Camping A')
-            ->assertSee('Sunrise Ridge')
-            ->assertSee('Rp 175.000')
-            ->assertSee('1/1 tersedia')
+            ->assertSee('Camping A')
+            ->assertSee('Camping B')
+            ->assertSee('Camping C')
+            ->assertSee('Camping D')
+            ->assertDontSee('Camping E')
+            ->assertSee('openZoneGalleryModal', false)
+            ->assertSee('id="zone-gallery-modal"', false)
             ->assertSee('Lentera Gunung Pro')
             ->assertSee('Penerangan')
             ->assertSee('Stok: 10')
