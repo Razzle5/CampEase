@@ -118,4 +118,28 @@ class RegistrationVerificationTest extends TestCase
                 && str_contains((string) $request['html'], '654321');
         });
     }
+
+    public function test_home_page_does_not_render_order_form_before_or_after_login(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('Form Pemesanan CampEase')
+            ->assertDontSee('id="rental-order-form"', false);
+
+        $user = User::create([
+            'name' => 'Penyewa Aktif',
+            'email' => 'penyewa@example.com',
+            'phone' => '081234567890',
+            'role' => 'user',
+            'status' => 'active',
+            'email_verified_at' => now(),
+            'password' => bcrypt('Secret123!'),
+        ]);
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertDontSee('Form Pemesanan CampEase')
+            ->assertDontSee('id="rental-order-form"', false);
+    }
 }
