@@ -32,9 +32,13 @@ class HomeController extends Controller
                     ->orderBy('code')
                     ->get()
                     ->map(function (Equipment $eq) {
-                        $img = $eq->image ?: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80';
-                        if (! str_starts_with($img, 'http') && ! str_starts_with($img, '/')) {
-                            $img = '/'.ltrim($img, '/');
+                        $rawImg = trim((string) $eq->image);
+                        if ($rawImg === '' || $rawImg === '/storage' || $rawImg === '/storage/') {
+                            $img = 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=400&q=80';
+                        } else {
+                            $img = (! str_starts_with($rawImg, 'http') && ! str_starts_with($rawImg, '/'))
+                                ? '/'.ltrim($rawImg, '/')
+                                : $rawImg;
                         }
 
                         return [

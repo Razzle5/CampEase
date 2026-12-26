@@ -67,7 +67,7 @@
                                 <tr class="hover:bg-[#f8fafc] transition" data-eq-row="{{ $eq->id }}">
                                     <td class="py-3.5 px-5">
                                         <div class="flex items-center gap-3.5">
-                                            @if($eq->image)
+                                            @if($eq->image && !in_array(trim($eq->image), ['/storage', '/storage/'], true))
                                                 <img src="{{ $eq->image }}"
                                                     alt="{{ $eq->name }}"
                                                     width="44"
@@ -126,7 +126,7 @@
                                                 data-price="{{ (int) $eq->price_per_day }}"
                                                 data-stock="{{ $eq->total_stock }}"
                                                 data-specs="{{ $eq->specs ?? '' }}"
-                                                data-image="{{ $eq->image ?? '' }}"
+                                                data-image="{{ in_array(trim((string) $eq->image), ['/storage', '/storage/'], true) ? '' : ($eq->image ?? '') }}"
                                                 data-active="{{ $eq->is_active ? '1' : '0' }}"
                                                 aria-label="Edit {{ $eq->name }}"
                                                 class="h-[34px] px-3 rounded-[8px] bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] text-xs font-bold inline-flex items-center gap-1.5 transition">

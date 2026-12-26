@@ -66,7 +66,11 @@ class WarehouseController extends Controller
             $slug = $slugBase.'-'.$counter++;
         }
 
-        $imagePath = $this->resolveEquipmentImage($request);
+        try {
+            $imagePath = $this->resolveEquipmentImage($request);
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         $eq = Equipment::create([
             'code' => strtoupper(trim($validated['code'])),
@@ -114,7 +118,11 @@ class WarehouseController extends Controller
             return back()->with('error', "Stok total tidak boleh kurang dari {$minRequired} unit karena sedang disewa/rusak.");
         }
 
-        $imagePath = $this->resolveEquipmentImage($request, $equipment);
+        try {
+            $imagePath = $this->resolveEquipmentImage($request, $equipment);
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         $equipment->update([
             'code' => strtoupper(trim($validated['code'])),
@@ -234,12 +242,15 @@ class WarehouseController extends Controller
     private function resolveEquipmentImage(Request $request, ?Equipment $existing = null): ?string
     {
         if ($request->hasFile('image_file')) {
+            $storedPath = $request->file('image_file')->store('equipments', 'public');
+            if (! is_string($storedPath) || $storedPath === '') {
+                throw new \RuntimeException('Gagal menyimpan file foto ke storage server. Pastikan folder storage/app/public writable oleh web server.');
+            }
+
             if ($existing && $existing->image && str_starts_with($existing->image, '/storage/equipments/')) {
                 $oldRelative = ltrim(str_replace('/storage/', '', $existing->image), '/');
                 Storage::disk('public')->delete($oldRelative);
             }
-
-            $storedPath = $request->file('image_file')->store('equipments', 'public');
 
             return '/storage/'.$storedPath;
         }
