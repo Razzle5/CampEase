@@ -92,19 +92,23 @@ class HomeController extends Controller
 
             $zoneGalleries = [
                 'A' => [
-                    'cover' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=900&q=80',
+                    'cover' => asset('images/gallery/zona-a/zona-a-1.jpg'),
                     'photos' => [
                         [
-                            'url' => 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Pemandangan tenda di area punggungan timur saat matahari terbit.',
+                            'url' => asset('images/gallery/zona-a/zona-a-1.jpg'),
+                            'caption' => 'Pemandangan tenda di atas bukit pesisir dengan api unggun dan panorama laut saat senja.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Lanskap perbukitan terbuka yang menghadap ke sisi timur danau.',
+                            'url' => asset('images/gallery/zona-a/zona-a-2.jpg'),
+                            'caption' => 'Lanskap luas lereng bukit perkemahan Zona A dengan beberapa titik tenda menghadap lautan.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Suasana malam dan langit senja dari area perkemahan A.',
+                            'url' => asset('images/gallery/zona-a/zona-a-3.jpg'),
+                            'caption' => 'Panorama tepi tebing Zona A menghadap jalur pesisir dan ombak laut.',
+                        ],
+                        [
+                            'url' => asset('images/gallery/zona-a/zona-a-4.jpg'),
+                            'caption' => 'Suasana santai di depan tenda dengan api unggun, lentera, dan kursi lipat menghadap pemandangan laut.',
                         ],
                     ],
                 ],

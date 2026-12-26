@@ -304,7 +304,7 @@
             </div>
 
             <!-- Scenic Thumbnails -->
-            <div id="modal-thumbnails" class="grid grid-cols-3 gap-3"></div>
+            <div id="modal-thumbnails" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
 
             <!-- Modal Footer -->
             <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-3">
