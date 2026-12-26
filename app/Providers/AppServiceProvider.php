@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Mail\ResendApiTransport;
 use App\Services\CampOperationsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -45,6 +47,10 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['components.sidebar-admin', 'layouts.admin'], function ($view): void {
             $pendingCount = app(CampOperationsService::class)->getPendingOrdersCount();
             $view->with('adminPendingOrdersCount', $pendingCount);
+        });
+
+        Mail::extend('resend_api', function (): ResendApiTransport {
+            return new ResendApiTransport((string) config('services.resend.key', ''));
         });
     }
 }

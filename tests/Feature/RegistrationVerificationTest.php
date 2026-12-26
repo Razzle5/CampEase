@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\RegisterVerificationOtpMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -86,5 +87,29 @@ class RegistrationVerificationTest extends TestCase
         $locked = $this->post('/register/verify', ['otp' => '999999']);
         $locked->assertRedirect(route('register'));
         $this->assertDatabaseMissing('users', ['email' => 'siti@example.com']);
+    }
+
+    public function test_resend_api_mailer_sends_otp_over_https_api(): void
+    {
+        Http::fake([
+            'https://api.resend.com/emails' => Http::response(['id' => 'email_123'], 200),
+        ]);
+
+        config([
+            'mail.default' => 'resend_api',
+            'services.resend.key' => 're_test_key',
+            'mail.from.address' => 'noreply@campease.my.id',
+            'mail.from.name' => 'CampEase',
+        ]);
+
+        Mail::to('penyewa@example.com')->send(new RegisterVerificationOtpMail('Penyewa', '654321'));
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.resend.com/emails'
+                && $request->hasHeader('Authorization', 'Bearer re_test_key')
+                && $request['from'] === 'CampEase <noreply@campease.my.id>'
+                && $request['to'] === ['penyewa@example.com']
+                && str_contains((string) $request['html'], '654321');
+        });
     }
 }
