@@ -100,22 +100,15 @@
         </div>
     </nav>
 
-    <!-- Sidebar Footer -->
-    <div class="relative z-10 px-5 py-4 border-t border-[#1b5240]/80 bg-[#082c20]/70 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-7 h-7 rounded-full bg-[#9ca3af] text-[#0f172a] font-bold text-xs inline-flex items-center justify-center shrink-0" aria-hidden="true">i</span>
-                <span class="text-[11px] font-bold tracking-[0.05em] text-[#4ade80] truncate">CAMPEASE SYSTEM V2.4</span>
-            </div>
-            <form action="{{ route('logout') }}" method="POST">
-                @csrf
-                <button type="submit"
-                    aria-label="Keluar dari akun admin"
-                    title="Keluar"
-                    class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-emerald-100 hover:text-rose-300 hover:bg-white/10 transition focus-visible:outline-2 focus-visible:outline-[#4ade80]">
-                    <i class="fa-solid fa-right-from-bracket text-sm" aria-hidden="true"></i>
-                </button>
-            </form>
-        </div>
+    <!-- Sidebar Footer: Logout -->
+    <div class="relative z-10 px-4 py-4 border-t border-[#1b5240]/80 bg-[#082c20]/70">
+        <form action="{{ route('logout') }}" method="POST">
+            @csrf
+            <button type="submit"
+                class="w-full min-h-[48px] flex items-center gap-3.5 px-4 py-3 rounded-[14px] text-[15px] font-semibold text-[#fecdd3] hover:bg-rose-500/20 hover:text-white transition focus-visible:outline-2 focus-visible:outline-[#4ade80]">
+                <i class="fa-solid fa-right-from-bracket w-5 text-center text-base" aria-hidden="true"></i>
+                <span>Logout</span>
+            </button>
+        </form>
     </div>
 </aside>
