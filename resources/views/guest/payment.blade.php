@@ -104,30 +104,6 @@
                                 </div>
                             </section>
                         @endforeach
-
-                        {{-- Optional: Show all methods directly inside Snap popup --}}
-                        <section class="px-5 py-3.5 bg-gray-50/70">
-                            <label class="pay-method-opt flex items-center gap-3 p-3 rounded-xl border border-gray-200 bg-white hover:border-[#184B20]/50 cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] focus-within:ring-offset-1"
-                                   data-method-name="Semua Metode (Midtrans Snap)"
-                                   data-method-logo="/images/payments/midtrans.svg">
-                                <input type="radio"
-                                       name="payment_method"
-                                       value="midtrans_snap"
-                                       data-method-name="Semua Metode (Midtrans Snap)"
-                                       data-method-logo="/images/payments/midtrans.svg"
-                                       class="sr-only">
-                                <span class="shrink-0 w-14 h-9 rounded-lg bg-white border border-gray-200 px-1.5 py-1 flex items-center justify-center">
-                                    <img src="/images/payments/midtrans.svg" alt="Midtrans" class="max-h-6 max-w-full w-auto h-auto object-contain" loading="lazy">
-                                </span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block text-xs font-bold text-gray-900">Buka Semua Pilihan di Midtrans</span>
-                                    <span class="block text-[11px] text-gray-600">Pilih ulang metode langsung di popup pembayaran Midtrans</span>
-                                </span>
-                                <span class="pay-check shrink-0 w-5 h-5 rounded-full border-2 border-gray-400 bg-white text-transparent flex items-center justify-center transition" aria-hidden="true">
-                                    <i class="fa-solid fa-check text-[10px]"></i>
-                                </span>
-                            </label>
-                        </section>
                     </div>
                 @else
                     <div class="p-5 space-y-2.5" id="payment-methods-list" role="radiogroup" aria-label="Metode pembayaran">
