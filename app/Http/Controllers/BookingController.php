@@ -10,12 +10,12 @@ use App\Models\ExtensionRequest;
 use App\Models\Payment;
 use App\Models\Review;
 use App\Models\SpotBooking;
+use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -31,7 +31,7 @@ class BookingController extends Controller
 
         $checkIn = $request->input('check_in', Carbon::now()->addDay()->format('Y-m-d'));
         $checkOut = $request->input('check_out', Carbon::now()->addDays(2)->format('Y-m-d'));
-        $guests = (int)$request->input('guests', 2);
+        $guests = (int) $request->input('guests', 2);
 
         // Validate date order
         if (Carbon::parse($checkIn)->gte(Carbon::parse($checkOut))) {
@@ -67,7 +67,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'check_in' => ['required', 'date', 'after_or_equal:today'],
             'check_out' => ['required', 'date', 'after:check_in'],
-            'guest_count' => ['required', 'integer', 'min:1', 'max:' . $accommodation->capacity],
+            'guest_count' => ['required', 'integer', 'min:1', 'max:'.$accommodation->capacity],
             'payment_method' => ['required', 'string'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'phone' => ['required', 'string', 'max:20'],
@@ -83,7 +83,7 @@ class BookingController extends Controller
         $checkOut = $validated['check_out'];
 
         // Strict date collision check
-        if (!$accommodation->isAvailable($checkIn, $checkOut)) {
+        if (! $accommodation->isAvailable($checkIn, $checkOut)) {
             return back()->withInput()->with('error', 'Maaf! Unit akomodasi ini telah penuh atau bertabrakan dengan reservasi lain pada rentang tanggal tersebut. Silakan pilih tanggal lain.');
         }
 
@@ -93,7 +93,7 @@ class BookingController extends Controller
         $user = Auth::user();
 
         // Update user phone if empty
-        if (empty($user->phone) && !empty($validated['phone'])) {
+        if (empty($user->phone) && ! empty($validated['phone'])) {
             $user->update(['phone' => $validated['phone']]);
         }
 
@@ -153,7 +153,7 @@ class BookingController extends Controller
     /**
      * Show booking detail, payment instructions, and extension request.
      */
-    public function show(string $code): View
+    public function show(string $code, MidtransService $midtrans): View
     {
         $booking = Booking::with([
             'accommodation.location',
@@ -162,22 +162,42 @@ class BookingController extends Controller
             'payment',
             'extensionRequests',
             'review',
-            'user'
+            'user',
         ])
-        ->where('booking_code', $code)
-        ->first();
+            ->where('booking_code', $code)
+            ->first();
 
-        if (!$booking && Schema::hasTable('spot_bookings')) {
+        if (! $booking && Schema::hasTable('spot_bookings')) {
             $spotBooking = SpotBooking::where('booking_code', $code)->firstOrFail();
 
             if (Auth::user()->isUser() && $spotBooking->user_id !== Auth::id()) {
                 abort(403, 'Anda tidak memiliki hak akses untuk melihat booking ini.');
             }
 
-            return view('guest.spot-booking-detail', compact('spotBooking'));
+            $linkedRental = null;
+            if (! empty($spotBooking->midtrans_order_id) && Schema::hasTable('equipment_rentals')) {
+                $linkedRental = EquipmentRental::where('midtrans_order_id', $spotBooking->midtrans_order_id)->first();
+            }
+
+            $paymentMethodInfo = ! empty($spotBooking->payment_method)
+                ? $midtrans->findPaymentMethod($spotBooking->payment_method)
+                : null;
+
+            $midtransEnabled = $midtrans->isConfigured();
+            $midtransClientKey = $midtrans->clientKey();
+            $midtransSnapJsUrl = $midtrans->snapJsUrl();
+
+            return view('guest.spot-booking-detail', compact(
+                'spotBooking',
+                'linkedRental',
+                'paymentMethodInfo',
+                'midtransEnabled',
+                'midtransClientKey',
+                'midtransSnapJsUrl'
+            ));
         }
 
-        if (!$booking) {
+        if (! $booking) {
             abort(404);
         }
 
@@ -204,7 +224,7 @@ class BookingController extends Controller
 
         ActivityLog::log(
             'Pembatalan Spot Booking',
-            "Pengguna " . Auth::user()->name . " membatalkan reservasi spot {$spotBooking->spot_code} ({$spotBooking->booking_code})."
+            'Pengguna '.Auth::user()->name." membatalkan reservasi spot {$spotBooking->spot_code} ({$spotBooking->booking_code})."
         );
 
         return back()->with('success', "Reservasi tempat camping {$spotBooking->spot_code} ({$spotBooking->booking_code}) berhasil dibatalkan.");
@@ -230,7 +250,7 @@ class BookingController extends Controller
 
         if ($request->hasFile('payment_proof')) {
             $path = $request->file('payment_proof')->store('payments', 'public');
-            $payment->payment_proof = '/storage/' . $path;
+            $payment->payment_proof = '/storage/'.$path;
         }
 
         if ($request->filled('payment_method')) {
@@ -257,7 +277,7 @@ class BookingController extends Controller
     {
         $booking = Booking::where('user_id', Auth::id())->findOrFail($id);
 
-        if (!in_array($booking->booking_status, ['Pending', 'Menunggu Pembayaran'])) {
+        if (! in_array($booking->booking_status, ['Pending', 'Menunggu Pembayaran'])) {
             return back()->with('error', 'Booking dengan status ini tidak dapat dibatalkan secara mandiri. Silakan hubungi petugas.');
         }
 
@@ -282,15 +302,15 @@ class BookingController extends Controller
     {
         $booking = Booking::where('user_id', Auth::id())->findOrFail($id);
 
-        if (!in_array($booking->booking_status, ['Confirmed', 'Checked In'])) {
+        if (! in_array($booking->booking_status, ['Confirmed', 'Checked In'])) {
             return back()->with('error', 'Perpanjangan hanya dapat diajukan untuk reservasi yang telah terkonfirmasi atau sedang check-in.');
         }
 
         $request->validate([
-            'new_check_out' => ['required', 'date', 'after:' . $booking->check_out->format('Y-m-d')],
+            'new_check_out' => ['required', 'date', 'after:'.$booking->check_out->format('Y-m-d')],
         ], [
             'new_check_out.required' => 'Tanggal check-out baru wajib dipilih.',
-            'new_check_out.after' => 'Tanggal perpanjangan harus setelah tanggal check-out saat ini (' . $booking->check_out->format('d/m/Y') . ').',
+            'new_check_out.after' => 'Tanggal perpanjangan harus setelah tanggal check-out saat ini ('.$booking->check_out->format('d/m/Y').').',
         ]);
 
         $oldCheckOut = $booking->check_out->format('Y-m-d');
@@ -300,7 +320,7 @@ class BookingController extends Controller
         $accommodation = $booking->accommodation;
         $isAvailable = $accommodation->isAvailable($oldCheckOut, $newCheckOut, $booking->id);
 
-        if (!$isAvailable) {
+        if (! $isAvailable) {
             return back()->with('error', 'Maaf, unit ini sudah dipesan oleh tamu lain pada tanggal perpanjangan tersebut.');
         }
 
@@ -320,7 +340,7 @@ class BookingController extends Controller
             "Pengguna mengajukan perpanjangan booking {$booking->booking_code} hingga {$newCheckOut} (tambah {$extraNights} malam)."
         );
 
-        return back()->with('success', "Permintaan perpanjangan masa menginap berhasil diajukan! Biaya tambahan: Rp " . number_format($additionalPrice, 0, ',', '.') . ". Petugas akan segera memverifikasi.");
+        return back()->with('success', 'Permintaan perpanjangan masa menginap berhasil diajukan! Biaya tambahan: Rp '.number_format($additionalPrice, 0, ',', '.').'. Petugas akan segera memverifikasi.');
     }
 
     /**

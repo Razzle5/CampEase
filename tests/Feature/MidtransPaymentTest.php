@@ -403,4 +403,70 @@ class MidtransPaymentTest extends TestCase
         $this->assertSame(['google_pay'], $capturedPayloads[1]['enabled_payments']);
         $this->assertSame(['secure' => true], $capturedPayloads[1]['credit_card']);
     }
+
+    public function test_spot_booking_detail_displays_payment_proof_receipt_and_linked_rental(): void
+    {
+        $owner = User::factory()->create(['role' => 'user', 'status' => 'active']);
+
+        $spot = SpotBooking::create([
+            'booking_code' => 'CMP-RCPT01',
+            'user_id' => $owner->id,
+            'area_code' => 'A',
+            'spot_code' => 'A-003',
+            'check_in' => now()->addDay()->toDateString(),
+            'check_out' => now()->addDays(3)->toDateString(),
+            'duration_nights' => 2,
+            'customer_name' => 'Farros Althaf',
+            'whatsapp_number' => '081297093583',
+            'guest_count' => 2,
+            'spot_price_per_night' => 150000,
+            'guest_fee_per_person' => 20000,
+            'total_price' => 380000,
+            'payment_method' => 'cimb_va',
+            'midtrans_order_id' => 'CMP-RCPT01',
+            'midtrans_transaction_status' => 'settlement',
+            'midtrans_payment_type' => 'bank_transfer',
+            'paid_at' => now(),
+            'status' => 'Confirmed',
+        ]);
+
+        EquipmentRental::create([
+            'rental_code' => 'RNT-RCPT01',
+            'user_id' => $owner->id,
+            'zone_code' => 'A-003',
+            'zone_price_per_night' => 150000,
+            'guest_count' => 2,
+            'guest_fee_per_person' => 20000,
+            'duration_nights' => 2,
+            'customer_name' => 'Farros Althaf',
+            'whatsapp_number' => '081297093583',
+            'pickup_date' => now()->addDay()->toDateString(),
+            'return_date' => now()->addDays(3)->toDateString(),
+            'pickup_method' => 'basecamp',
+            'delivery_fee' => 0,
+            'items' => [['id' => 'tenda', 'name' => 'Tenda Dome 4P', 'price' => 50000, 'qty' => 1]],
+            'equipment_subtotal' => 100000,
+            'zone_total' => 380000,
+            'grand_total' => 480000,
+            'payment_method' => 'cimb_va',
+            'midtrans_order_id' => 'CMP-RCPT01',
+            'midtrans_transaction_status' => 'settlement',
+            'midtrans_payment_type' => 'bank_transfer',
+            'paid_at' => now(),
+            'status' => 'Confirmed',
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('booking.show', $spot->booking_code))
+            ->assertOk()
+            ->assertSee('Detail Bukti Pembayaran')
+            ->assertSee('Lunas (Terverifikasi)')
+            ->assertSee('CIMB Niaga VA')
+            ->assertSee('/images/payments/cimb.png')
+            ->assertSee('CMP-RCPT01')
+            ->assertSee('Settlement (Berhasil)')
+            ->assertSee('Tenda Dome 4P')
+            ->assertSee('480.000')
+            ->assertSee('Cetak Bukti');
+    }
 }
