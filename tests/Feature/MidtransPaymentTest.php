@@ -327,4 +327,77 @@ class MidtransPaymentTest extends TestCase
         $this->assertSame(1, SpotBooking::where('midtrans_order_id', $orderId)->count());
         $this->assertSame(0, EquipmentRental::where('midtrans_order_id', $orderId)->count());
     }
+
+    public function test_specific_payment_method_selection_sends_enabled_payments_and_google_pay_secure(): void
+    {
+        $capturedPayloads = [];
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => function ($request) use (&$capturedPayloads) {
+                $capturedPayloads[] = $request->data();
+
+                return Http::response([
+                    'token' => 'snap-token-method-'.count($capturedPayloads),
+                    'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/test-'.count($capturedPayloads),
+                ], 201);
+            },
+        ]);
+
+        $user = User::factory()->create(['role' => 'user']);
+        $checkoutSession = [
+            'area_code' => 'A',
+            'area_name' => 'Area Camping A',
+            'spot_code' => 'A-003',
+            'zone_price_per_night' => 150000,
+            'guest_count' => 2,
+            'guest_fee_per_person' => 20000,
+            'nights' => 1,
+            'spot_total' => 150000,
+            'guest_total' => 40000,
+            'zone_total' => 190000,
+            'customer_name' => 'Farros',
+            'whatsapp_number' => '081200000000',
+            'pickup_date_raw' => now()->addDay()->toDateString(),
+            'return_date_raw' => now()->addDays(2)->toDateString(),
+            'pickup_date' => now()->addDay()->format('d M Y'),
+            'return_date' => now()->addDays(2)->format('d M Y'),
+            'pickup_method' => 'basecamp',
+            'pickup_method_label' => 'Ambil di Basecamp',
+            'items' => [],
+            'equipment_subtotal' => 0,
+            'delivery_fee' => 0,
+            'rental_subtotal' => 0,
+            'grand_total' => 190000,
+        ];
+
+        $this->actingAs($user)
+            ->withSession(['pending_checkout' => $checkoutSession])
+            ->get(route('guest.payment.show'))
+            ->assertOk()
+            ->assertSee('GoPay / GoPay Later')
+            ->assertSee('BCA Virtual Account')
+            ->assertSee('ShopeePay / SPayLater')
+            ->assertSee('OVO')
+            ->assertSee('DANA')
+            ->assertSee('Alfamart')
+            ->assertSee('Indomaret')
+            ->assertSee('Akulaku PayLater')
+            ->assertSee('Kredivo')
+            ->assertSee('Google Pay');
+
+        $this->actingAs($user)
+            ->withSession(['pending_checkout' => $checkoutSession])
+            ->postJson(route('guest.payment.process'), ['payment_method' => 'bca_va'])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->withSession(['pending_checkout' => $checkoutSession])
+            ->postJson(route('guest.payment.process'), ['payment_method' => 'google_pay'])
+            ->assertOk();
+
+        $this->assertSame(['bca_va'], $capturedPayloads[0]['enabled_payments']);
+        $this->assertArrayNotHasKey('credit_card', $capturedPayloads[0]);
+
+        $this->assertSame(['google_pay'], $capturedPayloads[1]['enabled_payments']);
+        $this->assertSame(['secure' => true], $capturedPayloads[1]['credit_card']);
+    }
 }

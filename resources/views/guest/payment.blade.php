@@ -3,259 +3,292 @@
 @section('title', 'Form Pembayaran - CampEase')
 
 @section('content')
-<div class="min-h-screen py-8 sm:py-10 bg-[#0D2914]/5">
-    <div class="max-w-xl mx-auto px-4">
-        <div class="bg-white rounded-3xl shadow-2xl border border-gray-200 overflow-hidden">
+@php
+    $defaultMethodKey = 'other_qris';
+    $defaultMethodName = 'QRIS';
+    $allMethodCount = 0;
+    if (! empty($midtransEnabled) && ! empty($paymentMethodGroups)) {
+        foreach ($paymentMethodGroups as $grp) {
+            $allMethodCount += count($grp['methods']);
+        }
+    }
+@endphp
 
-            {{-- Dark Green Top Brand Bar --}}
-            <div class="bg-[#1B4A24] text-white px-6 py-4 flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-                    <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 20h18L12 4 3 20z" />
-                        <path d="M12 4v16" />
-                    </svg>
+<div class="min-h-screen py-6 sm:py-10 bg-[#F3F6F3]">
+    <div class="max-w-5xl mx-auto px-4">
+        {{-- Top Step Header --}}
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <a href="{{ route('guest.booking') }}"
+                   class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#184B20] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#184B20] rounded mb-1.5">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                    <span>Kembali ke Booking</span>
+                </a>
+                <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight">Selesaikan Pembayaran</h1>
+                <p class="text-sm text-gray-600 mt-0.5">Pilih metode pembayaran favorit Anda, lalu konfirmasi di jendela aman Midtrans.</p>
+            </div>
+            @if(! empty($midtransEnabled))
+                <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold {{ ! empty($midtransIsProduction) ? 'bg-[#ECF8EE] text-[#144525] border border-[#BFE7C7]' : 'bg-amber-100 text-amber-900 border border-amber-300' }}">
+                    <i class="fa-solid fa-shield-halved text-[11px]"></i>
+                    <span>{{ ! empty($midtransIsProduction) ? 'Dilindungi Midtrans' : 'Mode Midtrans Sandbox' }}</span>
+                </span>
+            @endif
+        </div>
+
+        <form id="payment-form" action="{{ route('guest.payment.process') }}" method="POST"
+              class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            @csrf
+
+            {{-- Left Column: Payment Method Selector --}}
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
+                <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-gray-900">Pilih Metode Pembayaran</h2>
+                        @if(! empty($midtransEnabled))
+                            <p class="text-xs text-gray-600 mt-0.5">{{ $allMethodCount }} pilihan pembayaran aktif tersedia</p>
+                        @else
+                            <p class="text-xs text-gray-600 mt-0.5">Pilih metode pembayaran yang Anda inginkan</p>
+                        @endif
+                    </div>
+                    <i class="fa-regular fa-credit-card text-[#184B20] text-lg" aria-hidden="true"></i>
                 </div>
-                <div>
-                    <h1 class="text-base font-extrabold leading-tight">CampEase</h1>
-                    <p class="text-[11px] text-emerald-100/80">Camping Lebih Mudah</p>
-                </div>
+
+                @if(! empty($midtransEnabled) && ! empty($paymentMethodGroups))
+                    <div class="divide-y divide-gray-200" id="payment-methods-list" role="radiogroup" aria-label="Metode pembayaran Midtrans">
+                        @foreach($paymentMethodGroups as $group)
+                            <section class="px-5 py-4">
+                                <div class="mb-3">
+                                    <h3 class="text-sm font-bold text-gray-900">{{ $group['title'] }}</h3>
+                                    <p class="text-xs text-gray-600">{{ $group['description'] }}</p>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    @foreach($group['methods'] as $method)
+                                        @php $isChecked = $method['key'] === $defaultMethodKey; @endphp
+                                        <label class="pay-method-opt group relative flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] focus-within:ring-offset-1 {{ $isChecked ? 'border-[#184B20] bg-[#ECF8EE]' : 'border-gray-200 bg-white hover:border-[#184B20]/50 hover:bg-gray-50' }}"
+                                               data-method-name="{{ $method['name'] }}">
+                                            <input type="radio"
+                                                   name="payment_method"
+                                                   value="{{ $method['key'] }}"
+                                                   data-method-name="{{ $method['name'] }}"
+                                                   {{ $isChecked ? 'checked' : '' }}
+                                                   class="sr-only">
+
+                                            <span class="shrink-0 w-12 h-8 rounded-lg {{ $method['badge_bg'] }} {{ $method['badge_text'] }} text-[10px] font-black tracking-tight flex items-center justify-center uppercase">
+                                                {{ $method['badge'] }}
+                                            </span>
+
+                                            <span class="min-w-0 flex-1">
+                                                <span class="flex items-center gap-1.5">
+                                                    <span class="text-xs font-bold text-gray-900 truncate">{{ $method['name'] }}</span>
+                                                    @if(! empty($method['tag']))
+                                                        <span class="shrink-0 px-1.5 py-0.5 rounded bg-[#184B20] text-white text-[10px] font-bold leading-none">{{ $method['tag'] }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="block text-[11px] text-gray-600 truncate mt-0.5">{{ $method['subtitle'] }}</span>
+                                            </span>
+
+                                            <span class="pay-check shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition {{ $isChecked ? 'border-[#184B20] bg-[#184B20] text-white' : 'border-gray-400 bg-white text-transparent' }}" aria-hidden="true">
+                                                <i class="fa-solid fa-check text-[10px]"></i>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endforeach
+
+                        {{-- Optional: Show all methods directly inside Snap popup --}}
+                        <section class="px-5 py-3.5 bg-gray-50/70">
+                            <label class="pay-method-opt flex items-center gap-3 p-3 rounded-xl border border-gray-200 bg-white hover:border-[#184B20]/50 cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] focus-within:ring-offset-1"
+                                   data-method-name="Semua Metode (Midtrans Snap)">
+                                <input type="radio"
+                                       name="payment_method"
+                                       value="midtrans_snap"
+                                       data-method-name="Semua Metode (Midtrans Snap)"
+                                       class="sr-only">
+                                <span class="shrink-0 w-12 h-8 rounded-lg bg-[#1B4A24] text-white text-[10px] font-black flex items-center justify-center">
+                                    ALL
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-xs font-bold text-gray-900">Buka Semua Pilihan di Midtrans</span>
+                                    <span class="block text-[11px] text-gray-600">Pilih ulang metode langsung di popup pembayaran Midtrans</span>
+                                </span>
+                                <span class="pay-check shrink-0 w-5 h-5 rounded-full border-2 border-gray-400 bg-white text-transparent flex items-center justify-center transition" aria-hidden="true">
+                                    <i class="fa-solid fa-check text-[10px]"></i>
+                                </span>
+                            </label>
+                        </section>
+                    </div>
+                @else
+                    <div class="p-5 space-y-2.5" id="payment-methods-list" role="radiogroup" aria-label="Metode pembayaran">
+                        @php
+                            $fallbackMethods = [
+                                ['key' => 'transfer_bank', 'name' => 'Transfer Bank', 'subtitle' => 'BCA, BNI, BRI, Mandiri, dll.', 'badge' => 'BANK', 'bg' => 'bg-[#003D79]'],
+                                ['key' => 'e_wallet', 'name' => 'E-Wallet', 'subtitle' => 'GoPay, OVO, DANA, ShopeePay', 'badge' => 'PAY', 'bg' => 'bg-[#0081A0]'],
+                                ['key' => 'virtual_account', 'name' => 'Virtual Account', 'subtitle' => 'BCA Virtual Account, BNI VA, dll.', 'badge' => 'VA', 'bg' => 'bg-slate-700'],
+                                ['key' => 'qris', 'name' => 'QRIS', 'subtitle' => 'Scan QR untuk pembayaran', 'badge' => 'QRIS', 'bg' => 'bg-gray-900'],
+                            ];
+                        @endphp
+                        @foreach($fallbackMethods as $idx => $fm)
+                            <label class="pay-method-opt flex items-center gap-3 p-3.5 rounded-xl border cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] {{ $idx === 0 ? 'border-[#184B20] bg-[#ECF8EE]' : 'border-gray-200 bg-white hover:border-[#184B20]/50' }}"
+                                   data-method-name="{{ $fm['name'] }}">
+                                <input type="radio" name="payment_method" value="{{ $fm['key'] }}" data-method-name="{{ $fm['name'] }}" {{ $idx === 0 ? 'checked' : '' }} class="sr-only">
+                                <span class="shrink-0 w-12 h-8 rounded-lg {{ $fm['bg'] }} text-white text-[10px] font-black flex items-center justify-center">{{ $fm['badge'] }}</span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-xs font-bold text-gray-900">{{ $fm['name'] }}</span>
+                                    <span class="block text-[11px] text-gray-600">{{ $fm['subtitle'] }}</span>
+                                </span>
+                                <span class="pay-check shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center {{ $idx === 0 ? 'border-[#184B20] bg-[#184B20] text-white' : 'border-gray-400 bg-white text-transparent' }}" aria-hidden="true">
+                                    <i class="fa-solid fa-check text-[10px]"></i>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
-            <div class="p-5 sm:p-6 space-y-5">
-                {{-- Form Pembayaran Title + User Info --}}
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-[#3BB55D] text-white flex items-center justify-center shrink-0 shadow-xs">
-                            <i class="fa-solid fa-check text-base"></i>
-                        </div>
-                        <div>
-                            <h2 class="text-base sm:text-lg font-extrabold text-gray-900">Form Pembayaran</h2>
-                            <p class="text-[11px] text-gray-500">Selesaikan pembayaran untuk konfirmasi reservasi Anda</p>
-                        </div>
+            {{-- Right Column: Sticky Order Summary & Pay Action --}}
+            <aside class="lg:col-span-5 lg:sticky lg:top-24 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
+                <div class="bg-[#1B4A24] text-white px-5 py-4 flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-extrabold leading-tight">Ringkasan Pesanan</h2>
+                        <p class="text-[11px] text-emerald-100 mt-0.5">{{ $checkout['pickup_date'] }} &ndash; {{ $checkout['return_date'] }} ({{ $checkout['nights'] }} malam)</p>
                     </div>
-                    <div class="text-right text-[11px] shrink-0">
-                        <p class="font-bold text-gray-900">{{ $checkout['customer_name'] }}</p>
-                        <p class="text-gray-500">WA {{ $checkout['whatsapp_number'] }}</p>
-                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold shrink-0">{{ $checkout['spot_code'] }}</span>
                 </div>
 
-                {{-- Ringkasan Pesanan Box --}}
-                <div class="bg-[#ECF8EE] border border-[#BFE7C7] rounded-2xl p-4 space-y-3 text-xs">
-                    <div class="flex items-center gap-2 font-bold text-[#144525] text-sm">
-                        <i class="fa-regular fa-circle-dot"></i>
-                        <span>Ringkasan Pesanan</span>
+                <div class="p-5 space-y-4 text-xs">
+                    {{-- Pemesan --}}
+                    <div class="flex items-center justify-between pb-3 border-b border-gray-200">
+                        <span class="text-gray-600">Pemesan</span>
+                        <div class="text-right">
+                            <p class="font-bold text-gray-900">{{ $checkout['customer_name'] }}</p>
+                            <p class="text-[11px] text-gray-600">WA {{ $checkout['whatsapp_number'] }}</p>
+                        </div>
                     </div>
 
                     {{-- Reservasi Tempat Camping --}}
-                    <div class="space-y-1.5 pl-1">
-                        <div class="flex items-center gap-2 font-bold text-gray-900">
-                            <span class="text-[#185225]"><i class="fa-solid fa-campground"></i></span>
+                    <div class="space-y-2 pb-3 border-b border-gray-200">
+                        <p class="font-bold text-gray-900 flex items-center gap-2">
+                            <i class="fa-solid fa-campground text-[#184B20]" aria-hidden="true"></i>
                             <span>Reservasi Tempat Camping</span>
-                        </div>
-                        <div class="pl-6 space-y-1 text-[11px]">
-                            <div class="grid grid-cols-12 items-center gap-1">
-                                <span class="col-span-5 text-gray-600">Zona {{ $checkout['area_name'] }} ({{ $checkout['spot_code'] }})</span>
-                                <span class="col-span-4 text-gray-500">Rp{{ number_format($checkout['zone_price_per_night'], 0, ',', '.') }} &times; {{ $checkout['nights'] }} malam</span>
-                                <span class="col-span-3 text-right font-bold text-gray-900">Rp{{ number_format($checkout['spot_total'], 0, ',', '.') }}</span>
+                        </p>
+                        <div class="space-y-1.5 text-[11px]">
+                            <div class="flex justify-between gap-2">
+                                <span class="text-gray-700">{{ $checkout['area_name'] }} ({{ $checkout['spot_code'] }}) &times; {{ $checkout['nights'] }} mlm</span>
+                                <span class="font-bold text-gray-900 tabular-nums shrink-0">Rp{{ number_format($checkout['spot_total'], 0, ',', '.') }}</span>
                             </div>
-                            <div class="grid grid-cols-12 items-center gap-1">
-                                <span class="col-span-5 text-gray-600">Pengunjung ({{ $checkout['guest_count'] }} orang)</span>
-                                <span class="col-span-4 text-gray-500">Rp{{ number_format($checkout['guest_fee_per_person'], 0, ',', '.') }} &times; {{ $checkout['guest_count'] }} &times; {{ $checkout['nights'] }} malam</span>
-                                <span class="col-span-3 text-right font-bold text-gray-900">Rp{{ number_format($checkout['guest_total'], 0, ',', '.') }}</span>
-                            </div>
-                            <div class="pt-1.5 border-t border-[#CDECD3] flex justify-between font-bold text-gray-800">
-                                <span>Subtotal Reservasi</span>
-                                <span class="text-[#14652A]">Rp{{ number_format($checkout['zone_total'], 0, ',', '.') }}</span>
+                            <div class="flex justify-between gap-2">
+                                <span class="text-gray-700">Pengunjung ({{ $checkout['guest_count'] }} org &times; {{ $checkout['nights'] }} mlm)</span>
+                                <span class="font-bold text-gray-900 tabular-nums shrink-0">Rp{{ number_format($checkout['guest_total'], 0, ',', '.') }}</span>
                             </div>
                         </div>
                     </div>
 
                     {{-- Penyewaan Peralatan --}}
-                    <div class="space-y-1.5 pl-1 pt-1 border-t border-[#CDECD3]">
-                        <div class="flex items-center gap-2 font-bold text-gray-900">
-                            <span class="text-[#185225]"><i class="fa-solid fa-toolbox"></i></span>
+                    <div class="space-y-2 pb-3 border-b border-gray-200">
+                        <p class="font-bold text-gray-900 flex items-center gap-2">
+                            <i class="fa-solid fa-toolbox text-[#184B20]" aria-hidden="true"></i>
                             <span>Penyewaan Peralatan</span>
-                        </div>
+                        </p>
                         @if(count($checkout['items']) > 0)
-                            <div class="pl-6 space-y-1 text-[11px]">
+                            <div class="space-y-1.5 text-[11px]">
                                 @foreach($checkout['items'] as $item)
-                                    <div class="grid grid-cols-12 items-center gap-1">
-                                        <span class="col-span-5 text-gray-600">{{ $item['name'] }}</span>
-                                        <span class="col-span-4 text-gray-500">Rp{{ number_format($item['price'], 0, ',', '.') }} &times; {{ $item['qty'] }} &times; {{ $checkout['nights'] }} malam</span>
-                                        <span class="col-span-3 text-right font-bold text-gray-900">Rp{{ number_format($item['price'] * $item['qty'] * $checkout['nights'], 0, ',', '.') }}</span>
+                                    <div class="flex justify-between gap-2">
+                                        <span class="text-gray-700">{{ $item['name'] }} ({{ $item['qty'] }} &times; {{ $checkout['nights'] }} mlm)</span>
+                                        <span class="font-bold text-gray-900 tabular-nums shrink-0">Rp{{ number_format($item['price'] * $item['qty'] * $checkout['nights'], 0, ',', '.') }}</span>
                                     </div>
                                 @endforeach
-                                <div class="grid grid-cols-12 items-center gap-1">
-                                    <span class="col-span-9 text-gray-600">Biaya Pengantaran ({{ $checkout['pickup_method'] === 'delivery' ? 'Antar ke Area' : 'Basecamp' }})</span>
-                                    <span class="col-span-3 text-right font-bold {{ $checkout['delivery_fee'] > 0 ? 'text-gray-900' : 'text-[#14652A]' }}">
-                                        {{ $checkout['delivery_fee'] > 0 ? 'Rp' . number_format($checkout['delivery_fee'], 0, ',', '.') : 'Gratis' }}
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-gray-700">Pengantaran ({{ $checkout['pickup_method'] === 'delivery' ? 'Antar ke Area' : 'Basecamp' }})</span>
+                                    <span class="font-bold tabular-nums shrink-0 {{ $checkout['delivery_fee'] > 0 ? 'text-gray-900' : 'text-[#14652A]' }}">
+                                        {{ $checkout['delivery_fee'] > 0 ? 'Rp'.number_format($checkout['delivery_fee'], 0, ',', '.') : 'Gratis' }}
                                     </span>
-                                </div>
-                                <div class="pt-1.5 border-t border-[#CDECD3] flex justify-between font-bold text-gray-800">
-                                    <span>Subtotal Penyewaan</span>
-                                    <span class="text-[#14652A]">Rp{{ number_format($checkout['rental_subtotal'], 0, ',', '.') }}</span>
                                 </div>
                             </div>
                         @else
-                            <div class="pl-6 text-[11px] text-gray-600">
-                                Tanpa sewa peralatan tambahan (reservasi tempat camping saja).
-                            </div>
+                            <p class="text-[11px] text-gray-600">Tanpa sewa peralatan tambahan (reservasi tempat camping saja).</p>
                         @endif
                     </div>
 
-                    {{-- Total Pembayaran --}}
-                    <div class="bg-[#DFF4E3] rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-                        <span class="text-sm font-extrabold text-[#144525] flex items-center gap-2">
-                            <i class="fa-solid fa-receipt"></i>
-                            <span>Total Pembayaran</span>
+                    {{-- Selected Method Indicator --}}
+                    <div class="flex items-center justify-between gap-2 py-2.5 px-3 rounded-xl bg-[#ECF8EE] border border-[#BFE7C7]">
+                        <span class="text-[11px] font-semibold text-[#144525]">Metode dipilih</span>
+                        <span id="selected-method-summary" class="text-xs font-extrabold text-[#144525] text-right">
+                            {{ ! empty($midtransEnabled) ? $defaultMethodName : 'Transfer Bank' }}
                         </span>
-                        <span class="text-lg font-black text-[#144525]">
+                    </div>
+
+                    {{-- Total --}}
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-sm font-extrabold text-gray-900">Total Pembayaran</span>
+                        <span class="text-xl font-black text-[#144525] tabular-nums">
                             Rp{{ number_format($checkout['grand_total'], 0, ',', '.') }}
                         </span>
                     </div>
-                </div>
 
-                {{-- Metode Pembayaran Form --}}
-                <form id="payment-form" action="{{ route('guest.payment.process') }}" method="POST" class="space-y-4">
-                    @csrf
-                    <div class="border border-gray-200 rounded-2xl p-4 space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 font-bold text-gray-900 text-sm">
-                                <i class="fa-regular fa-credit-card text-gray-700"></i>
-                                <span>Metode Pembayaran</span>
-                            </div>
-                            @if(!empty($midtransEnabled))
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ !empty($midtransIsProduction) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
-                                    Midtrans {{ !empty($midtransIsProduction) ? 'Snap' : 'Sandbox' }}
-                                </span>
-                            @endif
-                        </div>
-
-                        @if(!empty($midtransEnabled))
-                            <input type="hidden" name="payment_method" value="midtrans_snap">
-                            <p class="text-[11px] text-gray-600">Pilih Virtual Account, QRIS, GoPay/E-Wallet, atau kartu di jendela aman Midtrans setelah menekan tombol bayar.</p>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] font-semibold text-gray-700">
-                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
-                                    <i class="fa-solid fa-building-columns text-[#185225]"></i>
-                                    <span>Virtual Account</span>
-                                </div>
-                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
-                                    <i class="fa-solid fa-qrcode text-[#185225]"></i>
-                                    <span>QRIS</span>
-                                </div>
-                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
-                                    <i class="fa-solid fa-wallet text-[#185225]"></i>
-                                    <span>E-Wallet</span>
-                                </div>
-                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
-                                    <i class="fa-regular fa-credit-card text-[#185225]"></i>
-                                    <span>Kartu</span>
-                                </div>
-                            </div>
-                        @else
-                            <p class="text-[11px] text-gray-500">Pilih metode pembayaran yang Anda inginkan</p>
-
-                            <div class="space-y-2 pt-1" id="payment-methods-list">
-                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border-2 border-[#2D8A4E] bg-[#F2FBF4] cursor-pointer transition">
-                                    <div class="flex items-center gap-3">
-                                        <input type="radio" name="payment_method" value="transfer_bank" checked class="text-[#185225] focus:ring-[#185225]">
-                                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                            <i class="fa-solid fa-building-columns text-sm"></i>
-                                        </div>
-                                        <div>
-                                            <span class="text-xs font-bold text-gray-900 block">Transfer Bank</span>
-                                            <span class="text-[10px] text-gray-500">BCA, BNI, BRI, Mandiri, dll.</span>
-                                        </div>
-                                    </div>
-                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Recommended</span>
-                                </label>
-
-                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                    <div class="flex items-center gap-3">
-                                        <input type="radio" name="payment_method" value="e_wallet" class="text-[#185225] focus:ring-[#185225]">
-                                        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center">
-                                            <i class="fa-solid fa-wallet text-sm"></i>
-                                        </div>
-                                        <div>
-                                            <span class="text-xs font-bold text-gray-900 block">E-Wallet</span>
-                                            <span class="text-[10px] text-gray-500">GoPay, OVO, DANA, ShopeePay</span>
-                                        </div>
-                                    </div>
-                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                                </label>
-
-                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                    <div class="flex items-center gap-3">
-                                        <input type="radio" name="payment_method" value="virtual_account" class="text-[#185225] focus:ring-[#185225]">
-                                        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
-                                            <i class="fa-solid fa-money-check text-sm"></i>
-                                        </div>
-                                        <div>
-                                            <span class="text-xs font-bold text-gray-900 block">Virtual Account</span>
-                                            <span class="text-[10px] text-gray-500">BCA Virtual Account, BNI VA, dll.</span>
-                                        </div>
-                                    </div>
-                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                                </label>
-
-                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                    <div class="flex items-center gap-3">
-                                        <input type="radio" name="payment_method" value="qris" class="text-[#185225] focus:ring-[#185225]">
-                                        <div class="w-8 h-8 rounded-lg bg-gray-100 text-gray-800 flex items-center justify-center">
-                                            <i class="fa-solid fa-qrcode text-sm"></i>
-                                        </div>
-                                        <div>
-                                            <span class="text-xs font-bold text-gray-900 block">QRIS</span>
-                                            <span class="text-[10px] text-gray-500">Scan QR untuk pembayaran</span>
-                                        </div>
-                                    </div>
-                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                                </label>
-                            </div>
-                        @endif
-                    </div>
-
-                    <div id="payment-error-box" class="hidden bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-[11px] text-red-700 font-medium"></div>
-
-                    <div class="bg-[#ECF8EE] border border-[#C6EBD0] rounded-xl px-3.5 py-2.5 text-[11px] text-[#14652A] flex items-center gap-2">
-                        <i class="fa-solid fa-circle-info"></i>
-                        <span>Pastikan data pesanan sudah benar. Pesanan otomatis terkonfirmasi setelah pembayaran diterima.</span>
-                    </div>
+                    <div id="payment-error-box" role="alert" class="hidden bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-xs text-red-800 font-medium"></div>
 
                     <button type="submit" id="pay-submit-btn"
-                            class="w-full py-3.5 px-4 rounded-xl bg-[#184B20] hover:bg-[#113617] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-2">
-                        <i class="fa-regular fa-credit-card"></i>
+                            class="w-full py-3.5 px-4 rounded-xl bg-[#184B20] hover:bg-[#113617] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#184B20] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-lock text-xs" aria-hidden="true"></i>
                         <span id="pay-submit-label">Bayar Sekarang &rarr;</span>
                     </button>
 
-                    <a href="{{ route('guest.booking') }}"
-                       class="block w-full py-2.5 text-center text-xs font-semibold text-gray-500 hover:text-gray-800 transition">
-                        &larr; Kembali Ubah Pesanan / Alat
-                    </a>
-                </form>
-            </div>
-        </div>
+                    <p class="text-[11px] text-gray-600 text-center leading-relaxed">
+                        Status pesanan otomatis menjadi <strong>Confirmed</strong> segera setelah pembayaran diverifikasi oleh Midtrans.
+                    </p>
+                </div>
+            </aside>
+        </form>
     </div>
 </div>
 
-@if(!empty($midtransEnabled))
+@if(! empty($midtransEnabled))
     <script src="{{ $midtransSnapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
 @endif
 
 <script>
-    document.querySelectorAll('.pay-method-opt input[type="radio"]').forEach(radio => {
-        radio.addEventListener('change', () => {
-            document.querySelectorAll('.pay-method-opt').forEach(lbl => {
-                lbl.classList.remove('border-2', 'border-[#2D8A4E]', 'bg-[#F2FBF4]');
-                lbl.classList.add('border', 'border-gray-200');
-            });
-            const activeLbl = radio.closest('.pay-method-opt');
-            activeLbl.classList.remove('border', 'border-gray-200');
-            activeLbl.classList.add('border-2', 'border-[#2D8A4E]', 'bg-[#F2FBF4]');
-        });
-    });
+    (function setupMethodSelection() {
+        const radios = document.querySelectorAll('.pay-method-opt input[type="radio"]');
+        const summaryEl = document.getElementById('selected-method-summary');
 
-    @if(!empty($midtransEnabled))
+        function applySelection(activeRadio) {
+            document.querySelectorAll('.pay-method-opt').forEach(lbl => {
+                lbl.classList.remove('border-[#184B20]', 'bg-[#ECF8EE]');
+                lbl.classList.add('border-gray-200', 'bg-white');
+                const check = lbl.querySelector('.pay-check');
+                if (check) {
+                    check.classList.remove('border-[#184B20]', 'bg-[#184B20]', 'text-white');
+                    check.classList.add('border-gray-400', 'bg-white', 'text-transparent');
+                }
+            });
+
+            const activeLbl = activeRadio.closest('.pay-method-opt');
+            if (!activeLbl) return;
+
+            activeLbl.classList.remove('border-gray-200', 'bg-white');
+            activeLbl.classList.add('border-[#184B20]', 'bg-[#ECF8EE]');
+            const check = activeLbl.querySelector('.pay-check');
+            if (check) {
+                check.classList.remove('border-gray-400', 'bg-white', 'text-transparent');
+                check.classList.add('border-[#184B20]', 'bg-[#184B20]', 'text-white');
+            }
+
+            if (summaryEl) {
+                summaryEl.textContent = activeRadio.dataset.methodName || activeLbl.dataset.methodName || 'Midtrans Snap';
+            }
+        }
+
+        radios.forEach(radio => {
+            radio.addEventListener('change', () => applySelection(radio));
+        });
+
+        const checked = document.querySelector('.pay-method-opt input[type="radio"]:checked');
+        if (checked) applySelection(checked);
+    })();
+
+    @if(! empty($midtransEnabled))
     (function setupMidtransSnap() {
         const form = document.getElementById('payment-form');
         const submitBtn = document.getElementById('pay-submit-btn');
@@ -297,6 +330,9 @@
             errorBox.classList.add('hidden');
             setBusy(true);
 
+            const selectedRadio = form.querySelector('input[name="payment_method"]:checked');
+            const selectedMethod = selectedRadio ? selectedRadio.value : 'other_qris';
+
             try {
                 const response = await fetch(form.action, {
                     method: 'POST',
@@ -305,7 +341,7 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': csrfToken,
                     },
-                    body: JSON.stringify({ payment_method: 'midtrans_snap' }),
+                    body: JSON.stringify({ payment_method: selectedMethod }),
                 });
 
                 const data = await response.json();

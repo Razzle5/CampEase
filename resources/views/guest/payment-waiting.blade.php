@@ -64,7 +64,7 @@
                         <div class="flex items-center gap-2.5">
                             <i class="fa-solid fa-shield-halved text-[#184B20] text-base"></i>
                             <div>
-                                <h3 class="text-xs font-extrabold text-gray-900">Pembayaran Midtrans</h3>
+                                <h3 class="text-xs font-extrabold text-gray-900">{{ $waiting['payment_method_name'] ?? 'Pembayaran Midtrans' }}</h3>
                                 <p class="text-[11px] text-gray-500">Kode Pesanan: <strong>{{ $waiting['midtrans_order_id'] ?? $waiting['booking_code'] }}</strong></p>
                             </div>
                         </div>

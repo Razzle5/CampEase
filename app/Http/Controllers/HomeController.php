@@ -752,13 +752,15 @@ class HomeController extends Controller
         $midtransClientKey = $midtrans->clientKey();
         $midtransSnapJsUrl = $midtrans->snapJsUrl();
         $midtransIsProduction = $midtrans->isProduction();
+        $paymentMethodGroups = $midtrans->paymentMethodGroups();
 
         return view('guest.payment', compact(
             'checkout',
             'midtransEnabled',
             'midtransClientKey',
             'midtransSnapJsUrl',
-            'midtransIsProduction'
+            'midtransIsProduction',
+            'paymentMethodGroups'
         ));
     }
 
@@ -778,15 +780,20 @@ class HomeController extends Controller
                 ->with('error', 'Sesi pemesanan telah berakhir. Silakan ulangi reservasi.');
         }
 
+        $allowedMethods = array_unique(array_merge(
+            ['midtrans_snap', 'transfer_bank', 'e_wallet', 'virtual_account', 'qris'],
+            $midtrans->validPaymentMethodKeys()
+        ));
+
         $validated = $request->validate([
-            'payment_method' => ['nullable', 'in:midtrans_snap,transfer_bank,e_wallet,virtual_account,qris'],
+            'payment_method' => ['nullable', 'in:'.implode(',', $allowedMethods)],
         ], [
             'payment_method.in' => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
-        $paymentMethod = $midtrans->isConfigured()
-            ? 'midtrans_snap'
-            : ($validated['payment_method'] ?? 'transfer_bank');
+        $selectedKey = (string) ($validated['payment_method'] ?? ($midtrans->isConfigured() ? 'other_qris' : 'transfer_bank'));
+        $selectedMethod = $midtrans->findPaymentMethod($selectedKey);
+        $paymentMethod = $selectedMethod ? $selectedKey : ($midtrans->isConfigured() ? 'midtrans_snap' : $selectedKey);
 
         $bookingCode = 'CMP-'.strtoupper(Str::random(6));
         $rentalCode = 'RNT-'.strtoupper(Str::random(6));
@@ -858,6 +865,14 @@ class HomeController extends Controller
                     'duration' => 15,
                 ],
             ];
+
+            if ($selectedMethod && ! empty($selectedMethod['enabled_payments'])) {
+                $payload['enabled_payments'] = $selectedMethod['enabled_payments'];
+            }
+
+            if ($selectedMethod && ! empty($selectedMethod['require_secure_card'])) {
+                $payload['credit_card'] = ['secure' => true];
+            }
 
             try {
                 $snap = $midtrans->createSnapTransaction($payload);
@@ -960,6 +975,7 @@ class HomeController extends Controller
                 'booking_code' => $bookingCode,
                 'rental_code' => $rentalCode,
                 'payment_method' => $paymentMethod,
+                'payment_method_name' => $selectedMethod['name'] ?? 'Midtrans Snap',
                 'unique_code' => $uniqueCode,
                 'grand_total' => $grossAmount,
                 'spot_code' => $checkout['spot_code'],
