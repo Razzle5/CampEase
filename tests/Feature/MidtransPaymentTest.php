@@ -459,14 +459,16 @@ class MidtransPaymentTest extends TestCase
         $this->actingAs($owner)
             ->get(route('booking.show', $spot->booking_code))
             ->assertOk()
-            ->assertSee('Detail Bukti Pembayaran')
-            ->assertSee('Lunas (Terverifikasi)')
+            ->assertSee('Bukti Transaksi')
+            ->assertSee('Pembayaran Berhasil')
+            ->assertSee('CAMPEASE')
             ->assertSee('CIMB Niaga VA')
             ->assertSee('/images/payments/cimb.png')
             ->assertSee('CMP-RCPT01')
             ->assertSee('Settlement (Berhasil)')
             ->assertSee('Tenda Dome 4P')
             ->assertSee('480.000')
-            ->assertSee('Cetak Bukti');
+            ->assertSee('Download PNG')
+            ->assertDontSee('Cetak Bukti');
     }
 }
