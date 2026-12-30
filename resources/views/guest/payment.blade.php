@@ -66,16 +66,24 @@
                                     @foreach($group['methods'] as $method)
                                         @php $isChecked = $method['key'] === $defaultMethodKey; @endphp
                                         <label class="pay-method-opt group relative flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] focus-within:ring-offset-1 {{ $isChecked ? 'border-[#184B20] bg-[#ECF8EE]' : 'border-gray-200 bg-white hover:border-[#184B20]/50 hover:bg-gray-50' }}"
-                                               data-method-name="{{ $method['name'] }}">
+                                               data-method-name="{{ $method['name'] }}"
+                                               data-method-logo="{{ $method['logo'] }}">
                                             <input type="radio"
                                                    name="payment_method"
                                                    value="{{ $method['key'] }}"
                                                    data-method-name="{{ $method['name'] }}"
+                                                   data-method-logo="{{ $method['logo'] }}"
                                                    {{ $isChecked ? 'checked' : '' }}
                                                    class="sr-only">
 
-                                            <span class="shrink-0 w-12 h-8 rounded-lg {{ $method['badge_bg'] }} {{ $method['badge_text'] }} text-[10px] font-black tracking-tight flex items-center justify-center uppercase">
-                                                {{ $method['badge'] }}
+                                            <span class="shrink-0 w-14 h-9 rounded-lg bg-white border border-gray-200 px-1.5 py-1 flex items-center justify-center gap-1 overflow-hidden">
+                                                @if(! empty($method['logos']))
+                                                    @foreach($method['logos'] as $logoSrc)
+                                                        <img src="{{ $logoSrc }}" alt="{{ $method['name'] }}" class="max-h-5 max-w-[46%] w-auto h-auto object-contain" loading="lazy">
+                                                    @endforeach
+                                                @else
+                                                    <img src="{{ $method['logo'] }}" alt="{{ $method['name'] }}" class="max-h-6 max-w-full w-auto h-auto object-contain" loading="lazy">
+                                                @endif
                                             </span>
 
                                             <span class="min-w-0 flex-1">
@@ -100,14 +108,16 @@
                         {{-- Optional: Show all methods directly inside Snap popup --}}
                         <section class="px-5 py-3.5 bg-gray-50/70">
                             <label class="pay-method-opt flex items-center gap-3 p-3 rounded-xl border border-gray-200 bg-white hover:border-[#184B20]/50 cursor-pointer transition select-none focus-within:ring-2 focus-within:ring-[#184B20] focus-within:ring-offset-1"
-                                   data-method-name="Semua Metode (Midtrans Snap)">
+                                   data-method-name="Semua Metode (Midtrans Snap)"
+                                   data-method-logo="/images/payments/midtrans.svg">
                                 <input type="radio"
                                        name="payment_method"
                                        value="midtrans_snap"
                                        data-method-name="Semua Metode (Midtrans Snap)"
+                                       data-method-logo="/images/payments/midtrans.svg"
                                        class="sr-only">
-                                <span class="shrink-0 w-12 h-8 rounded-lg bg-[#1B4A24] text-white text-[10px] font-black flex items-center justify-center">
-                                    ALL
+                                <span class="shrink-0 w-14 h-9 rounded-lg bg-white border border-gray-200 px-1.5 py-1 flex items-center justify-center">
+                                    <img src="/images/payments/midtrans.svg" alt="Midtrans" class="max-h-6 max-w-full w-auto h-auto object-contain" loading="lazy">
                                 </span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block text-xs font-bold text-gray-900">Buka Semua Pilihan di Midtrans</span>
@@ -214,8 +224,15 @@
                     {{-- Selected Method Indicator --}}
                     <div class="flex items-center justify-between gap-2 py-2.5 px-3 rounded-xl bg-[#ECF8EE] border border-[#BFE7C7]">
                         <span class="text-[11px] font-semibold text-[#144525]">Metode dipilih</span>
-                        <span id="selected-method-summary" class="text-xs font-extrabold text-[#144525] text-right">
-                            {{ ! empty($midtransEnabled) ? $defaultMethodName : 'Transfer Bank' }}
+                        <span class="inline-flex items-center gap-2 min-w-0">
+                            @if(! empty($midtransEnabled))
+                                <span class="shrink-0 w-10 h-6 rounded bg-white border border-[#BFE7C7] px-1 flex items-center justify-center">
+                                    <img id="selected-method-logo" src="/images/payments/qris.png" alt="Logo metode dipilih" class="max-h-4 max-w-full w-auto h-auto object-contain">
+                                </span>
+                            @endif
+                            <span id="selected-method-summary" class="text-xs font-extrabold text-[#144525] text-right truncate">
+                                {{ ! empty($midtransEnabled) ? $defaultMethodName : 'Transfer Bank' }}
+                            </span>
                         </span>
                     </div>
 
@@ -252,6 +269,7 @@
     (function setupMethodSelection() {
         const radios = document.querySelectorAll('.pay-method-opt input[type="radio"]');
         const summaryEl = document.getElementById('selected-method-summary');
+        const summaryLogoEl = document.getElementById('selected-method-logo');
 
         function applySelection(activeRadio) {
             document.querySelectorAll('.pay-method-opt').forEach(lbl => {
@@ -277,6 +295,11 @@
 
             if (summaryEl) {
                 summaryEl.textContent = activeRadio.dataset.methodName || activeLbl.dataset.methodName || 'Midtrans Snap';
+            }
+            const nextLogo = activeRadio.dataset.methodLogo || activeLbl.dataset.methodLogo;
+            if (summaryLogoEl && nextLogo) {
+                summaryLogoEl.src = nextLogo;
+                summaryLogoEl.alt = activeRadio.dataset.methodName || 'Logo metode dipilih';
             }
         }
 
