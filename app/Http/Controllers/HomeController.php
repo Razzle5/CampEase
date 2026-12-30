@@ -562,7 +562,9 @@ class HomeController extends Controller
             'check_out' => ['required', 'date', 'after:check_in'],
             'customer_name' => ['required', 'string', 'max:120'],
             'whatsapp_number' => ['required', 'string', 'max:30'],
-            'guest_count' => ['required', 'integer', 'min:1', 'max:10'],
+            'adult_count' => ['nullable', 'integer', 'min:1', 'max:3'],
+            'child_count' => ['nullable', 'integer', 'min:0', 'max:3'],
+            'guest_count' => ['required_without:adult_count', 'integer', 'min:1', 'max:6'],
         ], [
             'spot_code.required' => 'Silakan pilih kode tenda/tempat camping pada peta atau daftar area terlebih dahulu.',
             'check_in.required' => 'Tanggal check-in wajib dipilih.',
@@ -571,7 +573,10 @@ class HomeController extends Controller
             'check_out.after' => 'Tanggal check-out harus setelah tanggal check-in.',
             'customer_name.required' => 'Nama lengkap wajib diisi.',
             'whatsapp_number.required' => 'Nomor WhatsApp wajib diisi.',
-            'guest_count.required' => 'Jumlah pengunjung wajib diisi.',
+            'adult_count.min' => 'Minimal 1 orang dewasa dalam satu tenda.',
+            'adult_count.max' => 'Maksimal 3 orang dewasa dalam satu tenda.',
+            'child_count.max' => 'Maksimal 3 anak-anak dalam satu tenda.',
+            'guest_count.required_without' => 'Jumlah pengunjung wajib diisi.',
         ]);
 
         $spotCode = strtoupper(trim($validated['spot_code']));
@@ -591,7 +596,13 @@ class HomeController extends Controller
 
         $spotPricePerNight = (int) $spotInfo['price'];
         $guestFeePerPerson = 20000;
-        $guestCount = (int) $validated['guest_count'];
+        $adultCount = isset($validated['adult_count'])
+            ? (int) $validated['adult_count']
+            : min(3, (int) $validated['guest_count']);
+        $childCount = (int) ($validated['child_count'] ?? 0);
+        $guestCount = isset($validated['adult_count'])
+            ? ($adultCount + $childCount)
+            : (int) $validated['guest_count'];
 
         $spotTotal = $spotPricePerNight * $nights;
         $guestTotal = $guestCount * $guestFeePerPerson * $nights;
@@ -610,6 +621,8 @@ class HomeController extends Controller
                 'check_in_raw' => $validated['check_in'],
                 'check_out_raw' => $validated['check_out'],
                 'nights' => $nights,
+                'adult_count' => $adultCount,
+                'child_count' => $childCount,
                 'guest_count' => $guestCount,
                 'spot_price_per_night' => $spotPricePerNight,
                 'spot_total' => $spotTotal,

@@ -322,37 +322,100 @@
                                           class="hidden absolute right-2 px-2 py-0.5 rounded-md bg-[#FACC15] text-[#0A1F12] text-[10px] font-extrabold">
                                     </span>
                                 </div>
+                                <p id="spot-select-error" class="hidden mt-1 text-[11px] font-semibold text-rose-600"></p>
                             </div>
 
-                            {{-- Tanggal Check-In & Check-Out --}}
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label for="check-in-input" class="block text-[11px] font-semibold text-gray-700 mb-1">
-                                        Tanggal Check-In <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input type="date"
-                                           name="check_in"
-                                           id="check-in-input"
-                                           value="{{ old('check_in') }}"
-                                           min="{{ date('Y-m-d') }}"
-                                           required
-                                           class="w-full py-2 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden bg-white">
-                                </div>
-                                <div>
-                                    <label for="check-out-input" class="block text-[11px] font-semibold text-gray-700 mb-1">
-                                        Tanggal Check-Out <span class="text-rose-500">*</span>
-                                    </label>
-                                    <input type="date"
-                                           name="check_out"
-                                           id="check-out-input"
-                                           value="{{ old('check_out') }}"
-                                           min="{{ date('Y-m-d', strtotime('+1 day')) }}"
-                                           required
-                                           class="w-full py-2 px-2.5 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden bg-white">
+                            @php
+                                $initialCheckIn = old('check_in', '');
+                                $initialCheckOut = old('check_out', '');
+                                $initialAdults = (int) old('adult_count', 2);
+                                $initialChildren = (int) old('child_count', 0);
+                                $initialGuests = $initialAdults + $initialChildren;
+                            @endphp
+
+                            <div class="relative" id="date-range-container">
+                                <label for="date-range-trigger" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                    Tanggal Check-In &amp; Check-Out <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="hidden" name="check_in" id="check-in-input" value="{{ $initialCheckIn }}">
+                                <input type="hidden" name="check_out" id="check-out-input" value="{{ $initialCheckOut }}">
+
+                                <button type="button"
+                                        id="date-range-trigger"
+                                        aria-haspopup="dialog"
+                                        aria-expanded="false"
+                                        aria-controls="date-range-popover"
+                                        onclick="toggleDateRangePopover()"
+                                        class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-gray-300 hover:border-[#144525] bg-white text-left flex items-center gap-2.5 transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                    <i class="fa-regular fa-calendar text-[#144525] text-sm shrink-0" aria-hidden="true"></i>
+                                    <span id="date-range-display" class="text-xs sm:text-sm font-semibold text-gray-800 truncate">
+                                        Pilih tanggal Check-In &amp; Check-Out
+                                    </span>
+                                </button>
+                                <p id="date-range-error" class="hidden mt-1 text-[11px] font-semibold text-rose-600"></p>
+
+                                {{-- Dual-month picker anchors right on desktop so the sidebar popover never overflows the viewport --}}
+                                <div id="date-range-popover"
+                                     role="dialog"
+                                     aria-modal="false"
+                                     aria-label="Pilih tanggal menginap"
+                                     class="hidden absolute right-0 top-full mt-2 z-50 w-full sm:w-[560px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-gray-200 shadow-2xl p-4 sm:p-5">
+                                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                                        <h3 class="text-sm font-extrabold text-gray-900">Tanggal Menginap</h3>
+                                        <button type="button"
+                                                onclick="closeDateRangePopover(true)"
+                                                aria-label="Tutup kalender"
+                                                class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-600 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                            <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-3 py-3 border-b border-gray-100 text-xs">
+                                        <div>
+                                            <span class="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">Check-In</span>
+                                            <span id="cal-checkin-summary" class="font-bold text-gray-900">Pilih tanggal</span>
+                                        </div>
+                                        <div>
+                                            <span class="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">Check-Out</span>
+                                            <span id="cal-checkout-summary" class="font-bold text-gray-900">Pilih tanggal</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between gap-2 pt-3 pb-2">
+                                        <button type="button"
+                                                id="cal-prev-month"
+                                                onclick="shiftCalendarMonth(-1)"
+                                                aria-label="Bulan sebelumnya"
+                                                class="w-10 h-10 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-35 disabled:cursor-not-allowed text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                            <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="text-[11px] font-medium text-gray-500">Klik tanggal mulai lalu tanggal selesai</span>
+                                        <button type="button"
+                                                id="cal-next-month"
+                                                onclick="shiftCalendarMonth(1)"
+                                                aria-label="Bulan berikutnya"
+                                                class="w-10 h-10 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                            <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1" id="calendar-months-grid"></div>
+
+                                    <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                                        <button type="button"
+                                                onclick="resetDateSelection()"
+                                                class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">
+                                            Reset Tanggal
+                                        </button>
+                                        <button type="button"
+                                                onclick="closeDateRangePopover(true)"
+                                                class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#144525] hover:bg-[#0D331A] text-white text-xs font-bold cursor-pointer">
+                                            Terapkan
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            {{-- Nama Lengkap --}}
                             <div>
                                 <label for="customer-name-input" class="block text-[11px] font-semibold text-gray-700 mb-1">
                                     Nama Lengkap <span class="text-rose-500">*</span>
@@ -363,10 +426,9 @@
                                        value="{{ old('customer_name', Auth::check() ? Auth::user()->name : '') }}"
                                        placeholder="Masukkan nama lengkap"
                                        required
-                                       class="w-full py-2 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden">
+                                       class="w-full min-h-[40px] py-2 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden">
                             </div>
 
-                            {{-- Nomor WhatsApp --}}
                             <div>
                                 <label for="whatsapp-input" class="block text-[11px] font-semibold text-gray-700 mb-1">
                                     Nomor WhatsApp <span class="text-rose-500">*</span>
@@ -377,22 +439,103 @@
                                        value="{{ old('whatsapp_number', Auth::check() ? Auth::user()->phone : '') }}"
                                        placeholder="Contoh: 081234567890"
                                        required
-                                       class="w-full py-2 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden">
+                                       class="w-full min-h-[40px] py-2 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden">
                             </div>
 
-                            {{-- Jumlah Pengunjung --}}
-                            <div>
-                                <label for="guest-count-input" class="block text-[11px] font-semibold text-gray-700 mb-1">
-                                    Jumlah Pengunjung <span class="text-rose-500">*</span>
+                            <div class="relative" id="guests-picker-container">
+                                <label for="guests-picker-trigger" class="block text-[11px] font-semibold text-gray-700 mb-1">
+                                    Pengunjung &amp; Tenda <span class="text-rose-500">*</span>
                                 </label>
-                                <input type="number"
-                                       name="guest_count"
-                                       id="guest-count-input"
-                                       value="{{ old('guest_count', 2) }}"
-                                       min="1"
-                                       max="10"
-                                       required
-                                       class="w-full py-2 px-3 rounded-lg border border-gray-200 text-xs text-gray-800 focus:border-[#184B20] focus:ring-1 focus:ring-[#184B20] outline-hidden">
+                                <input type="hidden" name="adult_count" id="adult-count-input" value="{{ $initialAdults }}">
+                                <input type="hidden" name="child_count" id="child-count-input" value="{{ $initialChildren }}">
+                                <input type="hidden" name="guest_count" id="guest-count-input" value="{{ $initialGuests }}">
+
+                                <button type="button"
+                                        id="guests-picker-trigger"
+                                        aria-haspopup="dialog"
+                                        aria-expanded="false"
+                                        aria-controls="guests-picker-popover"
+                                        onclick="toggleGuestsPopover()"
+                                        class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-gray-300 hover:border-[#144525] bg-white text-left flex items-center justify-between gap-2 transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        <i class="fa-solid fa-user-group text-[#144525] text-xs shrink-0" aria-hidden="true"></i>
+                                        <span id="guests-summary-display" class="text-xs sm:text-sm font-semibold text-gray-800 truncate">
+                                            {{ $initialAdults }} Dewasa, {{ $initialChildren }} Anak, 1 Tenda
+                                        </span>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0" aria-hidden="true"></i>
+                                </button>
+                                <p class="mt-1 text-[10px] text-gray-500">Kapasitas maksimal 3 orang dewasa dalam 1 tenda.</p>
+
+                                <div id="guests-picker-popover"
+                                     role="dialog"
+                                     aria-modal="false"
+                                     aria-label="Pilih jumlah pengunjung dan tenda"
+                                     class="hidden absolute right-0 top-full mt-2 z-50 w-full bg-white rounded-2xl border border-gray-200 shadow-2xl p-4 space-y-3.5">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div>
+                                            <p class="text-xs font-bold text-gray-900">Dewasa</p>
+                                            <p class="text-[11px] text-gray-500">Usia 12+ tahun (Maks. 3 orang)</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button"
+                                                    id="btn-adult-minus"
+                                                    onclick="adjustGuestCount('adult', -1)"
+                                                    aria-label="Kurangi jumlah dewasa"
+                                                    class="w-10 h-10 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-35 disabled:cursor-not-allowed font-bold text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                                -
+                                            </button>
+                                            <span id="adult-count-label" class="w-6 text-center text-sm font-extrabold text-gray-900">{{ $initialAdults }}</span>
+                                            <button type="button"
+                                                    id="btn-adult-plus"
+                                                    onclick="adjustGuestCount('adult', 1)"
+                                                    aria-label="Tambah jumlah dewasa"
+                                                    class="w-10 h-10 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-35 disabled:cursor-not-allowed font-bold text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-gray-100">
+                                        <div>
+                                            <p class="text-xs font-bold text-gray-900">Anak-anak</p>
+                                            <p class="text-[11px] text-gray-500">Usia di bawah 12 tahun</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button"
+                                                    id="btn-child-minus"
+                                                    onclick="adjustGuestCount('child', -1)"
+                                                    aria-label="Kurangi jumlah anak"
+                                                    class="w-10 h-10 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-35 disabled:cursor-not-allowed font-bold text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                                -
+                                            </button>
+                                            <span id="child-count-label" class="w-6 text-center text-sm font-extrabold text-gray-900">{{ $initialChildren }}</span>
+                                            <button type="button"
+                                                    id="btn-child-plus"
+                                                    onclick="adjustGuestCount('child', 1)"
+                                                    aria-label="Tambah jumlah anak"
+                                                    class="w-10 h-10 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-35 disabled:cursor-not-allowed font-bold text-gray-700 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#144525]">
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-gray-100">
+                                        <div>
+                                            <p class="text-xs font-bold text-gray-900">Tenda Camping</p>
+                                            <p class="text-[11px] text-gray-500">Sesuai 1 titik tenda terpilih</p>
+                                        </div>
+                                        <span class="px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#065F46] text-xs font-bold">1 Tenda</span>
+                                    </div>
+
+                                    <div class="pt-2 border-t border-gray-100 flex justify-end">
+                                        <button type="button"
+                                                onclick="closeGuestsPopover(true)"
+                                                class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#144525] hover:bg-[#0D331A] text-white text-xs font-bold cursor-pointer">
+                                            Selesai
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
 
                             {{-- Rincian Biaya --}}
@@ -828,6 +971,8 @@
         hiddenInput.value = spotCode;
         displayInput.value = spotCode;
         if (quickSelect) quickSelect.value = spotCode;
+        const spotErr = document.getElementById('spot-select-error');
+        if (spotErr) spotErr.classList.add('hidden');
 
         if (CAMPING_AREAS[areaKey]) {
             areaPill.textContent = CAMPING_AREAS[areaKey].name;
@@ -835,6 +980,285 @@
         }
 
         recalculateCost();
+    }
+
+    const ID_DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const ID_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const ID_MONTHS_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const todayLocal = new Date();
+    todayLocal.setHours(0, 0, 0, 0);
+
+    let calBaseYear = todayLocal.getFullYear();
+    let calBaseMonth = todayLocal.getMonth();
+    let rangeHoverIso = '';
+
+    function toIsoDate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function parseIsoDate(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setHours(0, 0, 0, 0);
+        return dt;
+    }
+
+    function formatShortId(iso, withYear = false) {
+        const dt = parseIsoDate(iso);
+        if (!dt) return 'Pilih tanggal';
+        const base = `${ID_DAYS[dt.getDay()]}, ${String(dt.getDate()).padStart(2, '0')} ${ID_MONTHS_SHORT[dt.getMonth()]}`;
+        return withYear ? `${base} ${dt.getFullYear()}` : base;
+    }
+
+    function syncGuestInputsAndUI() {
+        const adultEl = document.getElementById('adult-count-input');
+        const childEl = document.getElementById('child-count-input');
+        const guestEl = document.getElementById('guest-count-input');
+        if (!adultEl || !childEl || !guestEl) return;
+
+        const adults = Math.min(3, Math.max(1, parseInt(adultEl.value || '2', 10)));
+        const children = Math.min(3, Math.max(0, parseInt(childEl.value || '0', 10)));
+        adultEl.value = adults;
+        childEl.value = children;
+        guestEl.value = adults + children;
+
+        document.getElementById('adult-count-label').textContent = adults;
+        document.getElementById('child-count-label').textContent = children;
+        document.getElementById('guests-summary-display').textContent = `${adults} Dewasa, ${children} Anak, 1 Tenda`;
+
+        document.getElementById('btn-adult-minus').disabled = adults <= 1;
+        document.getElementById('btn-adult-plus').disabled = adults >= 3;
+        document.getElementById('btn-child-minus').disabled = children <= 0;
+        document.getElementById('btn-child-plus').disabled = children >= 3;
+
+        recalculateCost();
+    }
+
+    function adjustGuestCount(type, delta) {
+        if (type === 'adult') {
+            const el = document.getElementById('adult-count-input');
+            const next = Math.min(3, Math.max(1, parseInt(el.value || '2', 10) + delta));
+            el.value = next;
+        } else {
+            const el = document.getElementById('child-count-input');
+            const next = Math.min(3, Math.max(0, parseInt(el.value || '0', 10) + delta));
+            el.value = next;
+        }
+        syncGuestInputsAndUI();
+    }
+
+    function syncDateRangeDisplay() {
+        const checkInIso = document.getElementById('check-in-input').value;
+        const checkOutIso = document.getElementById('check-out-input').value;
+        const displayEl = document.getElementById('date-range-display');
+        const inSumEl = document.getElementById('cal-checkin-summary');
+        const outSumEl = document.getElementById('cal-checkout-summary');
+
+        inSumEl.textContent = formatShortId(checkInIso, true);
+        outSumEl.textContent = formatShortId(checkOutIso, true);
+
+        if (checkInIso && checkOutIso) {
+            const d1 = parseIsoDate(checkInIso);
+            const d2 = parseIsoDate(checkOutIso);
+            const nights = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+            displayEl.textContent = `${formatShortId(checkInIso)} - ${formatShortId(checkOutIso)} (${nights} malam)`;
+            displayEl.classList.remove('text-gray-400', 'font-normal');
+            displayEl.classList.add('text-gray-800', 'font-semibold');
+        } else if (checkInIso) {
+            displayEl.textContent = `${formatShortId(checkInIso)} - Pilih Check-Out`;
+        } else {
+            displayEl.textContent = 'Pilih tanggal Check-In & Check-Out';
+        }
+    }
+
+    function renderCalendarMonths() {
+        const grid = document.getElementById('calendar-months-grid');
+        if (!grid) return;
+
+        const checkInIso = document.getElementById('check-in-input').value;
+        const checkOutIso = document.getElementById('check-out-input').value;
+        const todayIso = toIsoDate(todayLocal);
+
+        const prevBtn = document.getElementById('cal-prev-month');
+        if (prevBtn) {
+            const isAtMinMonth = calBaseYear === todayLocal.getFullYear() && calBaseMonth === todayLocal.getMonth();
+            prevBtn.disabled = isAtMinMonth;
+        }
+
+        const months = [0, 1].map((offset) => {
+            const dt = new Date(calBaseYear, calBaseMonth + offset, 1);
+            return buildMonthHtml(dt.getFullYear(), dt.getMonth(), offset === 1, checkInIso, checkOutIso, todayIso);
+        });
+
+        grid.innerHTML = months.join('');
+    }
+
+    function buildMonthHtml(year, monthIdx, hideOnSmall, checkInIso, checkOutIso, todayIso) {
+        const firstDay = new Date(year, monthIdx, 1);
+        const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+        // Shift Sunday (0) -> 6 so calendar rows run Mon..Sun
+        const startOffset = (firstDay.getDay() + 6) % 7;
+
+        const dayHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+            .map((d, idx) => `<div class="text-center text-[11px] font-semibold pb-1 ${idx === 6 ? 'text-rose-500' : 'text-gray-500'}">${d}</div>`)
+            .join('');
+
+        let cells = '';
+        for (let i = 0; i < startOffset; i++) {
+            cells += '<div></div>';
+        }
+
+        const activeEndIso = checkOutIso || (checkInIso && rangeHoverIso > checkInIso ? rangeHoverIso : '');
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const cellDate = new Date(year, monthIdx, day);
+            const iso = toIsoDate(cellDate);
+            const isPast = iso < todayIso;
+            const isSunday = cellDate.getDay() === 0;
+            const isStart = iso === checkInIso;
+            const isEnd = iso === checkOutIso;
+            const isInRange = checkInIso && activeEndIso && iso > checkInIso && iso < activeEndIso;
+            const isHoverEnd = !checkOutIso && checkInIso && iso === rangeHoverIso && iso > checkInIso;
+            const isToday = iso === todayIso;
+
+            let btnClasses = 'w-full h-9 text-xs font-semibold flex items-center justify-center transition ';
+            if (isPast) {
+                btnClasses += 'text-gray-300 cursor-not-allowed';
+            } else if (isStart || isEnd) {
+                btnClasses += 'bg-[#144525] text-white font-bold rounded-full cursor-pointer shadow-xs';
+            } else if (isHoverEnd) {
+                btnClasses += 'border-2 border-[#144525] text-[#144525] bg-[#DCFCE7] rounded-full cursor-pointer';
+            } else if (isInRange) {
+                btnClasses += 'bg-[#DCFCE7] text-[#144525] font-bold cursor-pointer';
+            } else {
+                btnClasses += `${isSunday ? 'text-rose-600' : 'text-gray-800'} hover:bg-emerald-50 rounded-full cursor-pointer`;
+            }
+
+            const todayRing = isToday && !isStart && !isEnd ? ' underline decoration-[#144525] decoration-2 underline-offset-4' : '';
+
+            cells += `
+                <button type="button"
+                        ${isPast ? 'disabled' : ''}
+                        onclick="handleCalendarDayClick('${iso}')"
+                        onmouseenter="handleCalendarDayHover('${iso}')"
+                        aria-label="${formatShortId(iso, true)}"
+                        class="${btnClasses}${todayRing}">
+                    ${day}
+                </button>
+            `;
+        }
+
+        return `
+            <div class="${hideOnSmall ? 'hidden sm:block' : ''}">
+                <p class="text-xs font-extrabold text-gray-900 text-center mb-2">${ID_MONTHS_FULL[monthIdx]} ${year}</p>
+                <div class="grid grid-cols-7 gap-y-1">
+                    ${dayHeaders}
+                    ${cells}
+                </div>
+            </div>
+        `;
+    }
+
+    function handleCalendarDayHover(iso) {
+        const checkInIso = document.getElementById('check-in-input').value;
+        const checkOutIso = document.getElementById('check-out-input').value;
+        if (!checkInIso || checkOutIso) return;
+        if (iso > checkInIso && rangeHoverIso !== iso) {
+            rangeHoverIso = iso;
+            renderCalendarMonths();
+        }
+    }
+
+    function handleCalendarDayClick(iso) {
+        const inEl = document.getElementById('check-in-input');
+        const outEl = document.getElementById('check-out-input');
+        const dateErr = document.getElementById('date-range-error');
+        if (dateErr) dateErr.classList.add('hidden');
+
+        if (!inEl.value || (inEl.value && outEl.value) || iso <= inEl.value) {
+            inEl.value = iso;
+            outEl.value = '';
+            rangeHoverIso = '';
+        } else {
+            outEl.value = iso;
+            rangeHoverIso = '';
+        }
+
+        syncDateRangeDisplay();
+        renderCalendarMonths();
+        recalculateCost();
+    }
+
+    function shiftCalendarMonth(delta) {
+        const next = new Date(calBaseYear, calBaseMonth + delta, 1);
+        const minMonth = new Date(todayLocal.getFullYear(), todayLocal.getMonth(), 1);
+        if (next < minMonth) return;
+        calBaseYear = next.getFullYear();
+        calBaseMonth = next.getMonth();
+        renderCalendarMonths();
+    }
+
+    function resetDateSelection() {
+        document.getElementById('check-in-input').value = '';
+        document.getElementById('check-out-input').value = '';
+        rangeHoverIso = '';
+        syncDateRangeDisplay();
+        renderCalendarMonths();
+        recalculateCost();
+    }
+
+    function toggleDateRangePopover() {
+        const pop = document.getElementById('date-range-popover');
+        if (!pop) return;
+        if (pop.classList.contains('hidden')) {
+            closeGuestsPopover(false);
+            renderCalendarMonths();
+            pop.classList.remove('hidden');
+            document.getElementById('date-range-trigger').setAttribute('aria-expanded', 'true');
+        } else {
+            closeDateRangePopover(false);
+        }
+    }
+
+    function closeDateRangePopover(restoreFocus) {
+        const pop = document.getElementById('date-range-popover');
+        const trigger = document.getElementById('date-range-trigger');
+        if (pop && !pop.classList.contains('hidden')) {
+            pop.classList.add('hidden');
+            if (trigger) {
+                trigger.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) trigger.focus();
+            }
+        }
+    }
+
+    function toggleGuestsPopover() {
+        const pop = document.getElementById('guests-picker-popover');
+        if (!pop) return;
+        if (pop.classList.contains('hidden')) {
+            closeDateRangePopover(false);
+            pop.classList.remove('hidden');
+            document.getElementById('guests-picker-trigger').setAttribute('aria-expanded', 'true');
+        } else {
+            closeGuestsPopover(false);
+        }
+    }
+
+    function closeGuestsPopover(restoreFocus) {
+        const pop = document.getElementById('guests-picker-popover');
+        const trigger = document.getElementById('guests-picker-trigger');
+        if (pop && !pop.classList.contains('hidden')) {
+            pop.classList.add('hidden');
+            if (trigger) {
+                trigger.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) trigger.focus();
+            }
+        }
     }
 
     function getSelectedAreaPrice() {
@@ -850,15 +1274,11 @@
 
         let nights = 0;
         if (checkInEl.value && checkOutEl.value) {
-            const d1 = new Date(checkInEl.value);
-            const d2 = new Date(checkOutEl.value);
-            if (d2 <= d1) {
-                const next = new Date(d1);
-                next.setDate(next.getDate() + 1);
-                checkOutEl.value = next.toISOString().split('T')[0];
+            const d1 = parseIsoDate(checkInEl.value);
+            const d2 = parseIsoDate(checkOutEl.value);
+            if (d1 && d2 && d2 > d1) {
+                nights = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
             }
-            const updatedD2 = new Date(checkOutEl.value);
-            nights = Math.max(1, Math.round((updatedD2 - d1) / (1000 * 60 * 60 * 24)));
         }
 
         const effectiveNights = nights > 0 ? nights : (selectedSpotCode ? 1 : 0);
@@ -876,23 +1296,52 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const checkInEl = document.getElementById('check-in-input');
-        const checkOutEl = document.getElementById('check-out-input');
-        const guestEl = document.getElementById('guest-count-input');
         const formEl = document.getElementById('spot-booking-form');
-
-        if (checkInEl) checkInEl.addEventListener('change', recalculateCost);
-        if (checkOutEl) checkOutEl.addEventListener('change', recalculateCost);
-        if (guestEl) guestEl.addEventListener('input', recalculateCost);
 
         if (formEl) {
             formEl.addEventListener('submit', (e) => {
+                let blocked = false;
                 if (!document.getElementById('spot-code-input').value) {
+                    const spotErr = document.getElementById('spot-select-error');
+                    if (spotErr) {
+                        spotErr.textContent = 'Silakan pilih titik tenda di peta atau dari daftar terlebih dahulu.';
+                        spotErr.classList.remove('hidden');
+                    }
+                    blocked = true;
+                }
+                const inVal = document.getElementById('check-in-input').value;
+                const outVal = document.getElementById('check-out-input').value;
+                if (!inVal || !outVal || outVal <= inVal) {
+                    const dateErr = document.getElementById('date-range-error');
+                    if (dateErr) {
+                        dateErr.textContent = 'Pilih tanggal Check-In dan Check-Out terlebih dahulu.';
+                        dateErr.classList.remove('hidden');
+                    }
+                    toggleDateRangePopover();
+                    blocked = true;
+                }
+                if (blocked) {
                     e.preventDefault();
-                    alert('Silakan klik salah satu tenda di peta atau di daftar area terlebih dahulu.');
                 }
             });
         }
+
+        document.addEventListener('click', (e) => {
+            const dateWrap = document.getElementById('date-range-container');
+            const guestWrap = document.getElementById('guests-picker-container');
+            if (dateWrap && !dateWrap.contains(e.target)) closeDateRangePopover(false);
+            if (guestWrap && !guestWrap.contains(e.target)) closeGuestsPopover(false);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeDateRangePopover(true);
+                closeGuestsPopover(true);
+            }
+        });
+
+        syncDateRangeDisplay();
+        syncGuestInputsAndUI();
 
         // Restore old selection if validation failed
         if (selectedSpotCode && !OCCUPIED_SPOTS.has(selectedSpotCode)) {

@@ -41,6 +41,9 @@ class CatalogDataTest extends TestCase
         $response->assertSee('images/camping-map.jpg', false)
             ->assertSee('id="spot-hover-preview"', false)
             ->assertSee('bindSpotHoverPreview', false)
+            ->assertSee('id="date-range-popover"', false)
+            ->assertSee('id="guests-picker-popover"', false)
+            ->assertSee('Kapasitas maksimal 3 orang dewasa dalam 1 tenda')
             ->assertSee('zona-e-1.jpg', false);
 
         foreach (['A', 'B', 'C', 'D', 'E'] as $area) {
@@ -55,17 +58,31 @@ class CatalogDataTest extends TestCase
             ->assertDontSee('Kompor Camping Lipat')
             ->assertDontSee('4.8 (128)');
 
+        $rejected = $this->actingAs($user)->post('/booking-tempat', [
+            'spot_code' => 'B-004',
+            'check_in' => now()->addDay()->toDateString(),
+            'check_out' => now()->addDays(3)->toDateString(),
+            'customer_name' => 'Penyewa Uji',
+            'whatsapp_number' => '081234567890',
+            'adult_count' => 4,
+            'child_count' => 0,
+        ]);
+        $rejected->assertSessionHasErrors('adult_count');
+
         $bookRes = $this->actingAs($user)->post('/booking-tempat', [
             'spot_code' => 'B-004',
             'check_in' => now()->addDay()->toDateString(),
             'check_out' => now()->addDays(3)->toDateString(),
             'customer_name' => 'Penyewa Uji',
             'whatsapp_number' => '081234567890',
-            'guest_count' => 2,
+            'adult_count' => 3,
+            'child_count' => 1,
         ]);
 
         $bookRes->assertRedirect(route('guest.booking'));
         $bookRes->assertSessionHas('pending_spot_draft.spot_code', 'B-004');
+        $bookRes->assertSessionHas('pending_spot_draft.adult_count', 3);
+        $bookRes->assertSessionHas('pending_spot_draft.guest_count', 4);
     }
 
     public function test_home_catalog_renders_camping_a_to_d_gallery_cards_with_modal_and_real_equipment(): void
