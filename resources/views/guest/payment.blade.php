@@ -17,22 +17,14 @@
 <div class="min-h-screen py-6 sm:py-10 bg-[#F3F6F3]">
     <div class="max-w-5xl mx-auto px-4">
         {{-- Top Step Header --}}
-        <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <a href="{{ route('guest.booking') }}"
-                   class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#184B20] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#184B20] rounded mb-1.5">
-                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
-                    <span>Kembali ke Booking</span>
-                </a>
-                <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight">Selesaikan Pembayaran</h1>
-                <p class="text-sm text-gray-600 mt-0.5">Pilih metode pembayaran favorit Anda, lalu konfirmasi di jendela aman Midtrans.</p>
-            </div>
-            @if(! empty($midtransEnabled))
-                <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold {{ ! empty($midtransIsProduction) ? 'bg-[#ECF8EE] text-[#144525] border border-[#BFE7C7]' : 'bg-amber-100 text-amber-900 border border-amber-300' }}">
-                    <i class="fa-solid fa-shield-halved text-[11px]"></i>
-                    <span>{{ ! empty($midtransIsProduction) ? 'Dilindungi Midtrans' : 'Mode Midtrans Sandbox' }}</span>
-                </span>
-            @endif
+        <div class="mb-6">
+            <a href="{{ route('guest.booking') }}"
+               class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#184B20] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#184B20] rounded mb-1.5">
+                <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                <span>Kembali ke Booking</span>
+            </a>
+            <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight">Selesaikan Pembayaran</h1>
+            <p class="text-sm text-gray-600 mt-0.5">Pilih metode pembayaran favorit Anda, lalu konfirmasi di jendela aman Midtrans.</p>
         </div>
 
         <form id="payment-form" action="{{ route('guest.payment.process') }}" method="POST"
