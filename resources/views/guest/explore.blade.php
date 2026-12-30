@@ -1327,6 +1327,7 @@
         }
 
         document.addEventListener('click', (e) => {
+            if (!e.target.isConnected) return;
             const dateWrap = document.getElementById('date-range-container');
             const guestWrap = document.getElementById('guests-picker-container');
             if (dateWrap && !dateWrap.contains(e.target)) closeDateRangePopover(false);
