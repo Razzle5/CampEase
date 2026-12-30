@@ -113,53 +113,65 @@ class HomeController extends Controller
                     ],
                 ],
                 'B' => [
-                    'cover' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=900&q=80',
+                    'cover' => asset('images/gallery/zona-b/zona-b-1.jpg'),
                     'photos' => [
                         [
-                            'url' => 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Area berkumpul dan api unggun di bawah tajuk hutan pinus utara.',
+                            'url' => asset('images/gallery/zona-b/zona-b-1.jpg'),
+                            'caption' => 'Tenda-tenda terpasang rapi di bawah kanopi rimbun hutan pinus Zona B.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Suasana hutan pinus yang teduh dan berkabut saat pagi hari.',
+                            'url' => asset('images/gallery/zona-b/zona-b-2.jpg'),
+                            'caption' => 'Tenda dan hammock di bawah sinar matahari pagi sela pepohonan pinus.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1537225228614-56cc3556d7ed?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Hamparan kavling tenda di sela pepohonan rindang area B.',
+                            'url' => asset('images/gallery/zona-b/zona-b-3.jpg'),
+                            'caption' => 'Suasana hutan pinus yang teduh dan berkabut saat pagi hari di sisi utara.',
+                        ],
+                        [
+                            'url' => asset('images/gallery/zona-b/zona-b-4.jpg'),
+                            'caption' => 'Padang rumput perkemahan yang dikelilingi lereng hutan pinus berkabut.',
                         ],
                     ],
                 ],
                 'C' => [
-                    'cover' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=900&q=80',
+                    'cover' => asset('images/gallery/zona-c/zona-c-1.jpg'),
                     'photos' => [
                         [
-                            'url' => 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Area perkemahan tepi danau dengan akses langsung ke pesisir air.',
+                            'url' => asset('images/gallery/zona-c/zona-c-1.jpg'),
+                            'caption' => 'Tenda dan kursi santai tepat di tepi danau tenang berlatar pepohonan hijau.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Panorama danau dan pantulan perbukitan dari sisi area C.',
+                            'url' => asset('images/gallery/zona-c/zona-c-2.jpg'),
+                            'caption' => 'Api unggun di padang rumput tepi danau dengan panorama hutan pinus seberang.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1525811902-f2342640856e?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Suasana sore yang tenang untuk bersantai di tepi perairan.',
+                            'url' => asset('images/gallery/zona-c/zona-c-3.jpg'),
+                            'caption' => 'Area tepi perairan yang tenang dengan pepohonan tinggi dan gazebo peristirahatan.',
+                        ],
+                        [
+                            'url' => asset('images/gallery/zona-c/zona-c-4.jpg'),
+                            'caption' => 'Suasana api unggun senja bersama di pinggir perairan Zona C.',
                         ],
                     ],
                 ],
                 'D' => [
-                    'cover' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=900&q=80',
+                    'cover' => asset('images/gallery/zona-d/zona-d-1.jpg'),
                     'photos' => [
                         [
-                            'url' => 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Area lembah hijau dekat aliran sungai kecil dan jembatan kayu.',
+                            'url' => asset('images/gallery/zona-d/zona-d-1.jpg'),
+                            'caption' => 'Jembatan kayu melintasi aliran sungai kecil berbatu di tengah lembah hijau.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1441974231531-c6227db7b36b?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Pemandangan pepohonan rimbun dan cahaya pagi di area lembah D.',
+                            'url' => asset('images/gallery/zona-d/zona-d-2.jpg'),
+                            'caption' => 'Aliran anak sungai jernih melewati bebatuan berlumut di dalam hutan lembah.',
                         ],
                         [
-                            'url' => 'https://images.unsplash.com/photo-1492648272180-61e45a8d98a7?auto=format&fit=crop&w=1200&q=80',
-                            'caption' => 'Suasana malam yang tenang di kawasan perkemahan D.',
+                            'url' => asset('images/gallery/zona-d/zona-d-3.jpg'),
+                            'caption' => 'Lembah sungai yang mengalir tenang di sepanjang jalur hutan pinus Zona D.',
+                        ],
+                        [
+                            'url' => asset('images/gallery/zona-d/zona-d-4.jpg'),
+                            'caption' => 'Pemandangan langsung dari dalam tenda menghadap area lembah hutan yang cerah.',
                         ],
                     ],
                 ],
