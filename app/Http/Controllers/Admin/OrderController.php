@@ -247,4 +247,52 @@ class OrderController extends Controller
 
         return back()->with('success', "Denda {$fine->fine_code} ({$fine->customer_name}) berhasil ditandai Lunas.");
     }
+
+    public function cancel(string $type, int $id): RedirectResponse
+    {
+        $cancellable = ['Pending', 'Menunggu Pembayaran', 'Menunggu Verifikasi', 'Confirmed'];
+        $code = '';
+
+        if ($type === 'rental') {
+            $rental = EquipmentRental::findOrFail($id);
+            if (! in_array($rental->status, $cancellable, true)) {
+                return back()->with('error', "Pesanan {$rental->rental_code} berstatus {$rental->status} dan tidak dapat dibatalkan.");
+            }
+            $rental->update(['status' => 'Cancelled']);
+            if (! empty($rental->midtrans_order_id) && Schema::hasTable('spot_bookings')) {
+                SpotBooking::where('midtrans_order_id', $rental->midtrans_order_id)
+                    ->whereIn('status', $cancellable)
+                    ->update(['status' => 'Cancelled']);
+            }
+            $code = $rental->rental_code;
+        } elseif ($type === 'spot') {
+            $spotBooking = SpotBooking::findOrFail($id);
+            if (! in_array($spotBooking->status, $cancellable, true)) {
+                return back()->with('error', "Reservasi {$spotBooking->booking_code} berstatus {$spotBooking->status} dan tidak dapat dibatalkan.");
+            }
+            $spotBooking->update(['status' => 'Cancelled']);
+            if (! empty($spotBooking->midtrans_order_id) && Schema::hasTable('equipment_rentals')) {
+                EquipmentRental::where('midtrans_order_id', $spotBooking->midtrans_order_id)
+                    ->whereIn('status', $cancellable)
+                    ->update(['status' => 'Cancelled']);
+            }
+            $code = $spotBooking->booking_code;
+        } elseif ($type === 'booking') {
+            $booking = Booking::with('payment')->findOrFail($id);
+            if (! in_array($booking->booking_status, $cancellable, true)) {
+                return back()->with('error', "Booking {$booking->booking_code} berstatus {$booking->booking_status} dan tidak dapat dibatalkan.");
+            }
+            $booking->update(['booking_status' => 'Cancelled']);
+            if ($booking->payment) {
+                $booking->payment->update(['payment_status' => 'Rejected']);
+            }
+            $code = $booking->booking_code;
+        } else {
+            abort(404);
+        }
+
+        ActivityLog::log('Pembatalan Pesanan Admin', "Admin membatalkan pesanan {$code}.");
+
+        return back()->with('success', "Pesanan {$code} berhasil dibatalkan.");
+    }
 }

@@ -37,31 +37,51 @@
     </div>
 
     @if($activeTab === 'orders')
-        <!-- Filter Bar -->
-        <div class="bg-white border border-[#eaf0ec] rounded-[20px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(10,59,41,0.06)] mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter status transaksi">
-                @php
-                    $chips = [
-                        'all' => 'Semua',
-                        'waiting' => 'Menunggu Bayar',
-                        'active' => 'Sedang Disewa / Check-In',
-                        'completed' => 'Selesai',
-                    ];
-                @endphp
-                @foreach($chips as $key => $label)
-                    <a href="{{ route('admin.orders.index', array_filter(['tab' => 'orders', 'status' => $key, 'q' => $search])) }}"
-                        class="min-h-[40px] inline-flex items-center px-4 rounded-full text-[14px] transition {{ $statusFilter === $key ? 'bg-[#0b3b2a] text-white font-bold' : 'bg-[#f1f5f9] text-[#334155] font-semibold hover:bg-[#e2e8f0]' }}">
-                        {{ $label }}
+        <!-- Filter & Quick QR Check-In Bar -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-6">
+            <div class="xl:col-span-7 bg-white border border-[#eaf0ec] rounded-[20px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(10,59,41,0.06)] flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter status transaksi">
+                    @php
+                        $chips = [
+                            'all' => 'Semua',
+                            'waiting' => 'Menunggu Bayar',
+                            'active' => 'Sedang Disewa / Check-In',
+                            'completed' => 'Selesai',
+                        ];
+                    @endphp
+                    @foreach($chips as $key => $label)
+                        <a href="{{ route('admin.orders.index', array_filter(['tab' => 'orders', 'status' => $key, 'q' => $search])) }}"
+                            class="min-h-[40px] inline-flex items-center px-4 rounded-full text-[13px] transition {{ $statusFilter === $key ? 'bg-[#0b3b2a] text-white font-bold' : 'bg-[#f1f5f9] text-[#334155] font-semibold hover:bg-[#e2e8f0]' }}">
+                            {{ $label }}
+                        </a>
+                    @endforeach
+                </div>
+
+                @if($search)
+                    <a href="{{ route('admin.orders.index', ['tab' => 'orders', 'status' => $statusFilter]) }}"
+                        class="text-xs font-bold text-[#047857] hover:underline">
+                        Reset pencarian "{{ $search }}"
                     </a>
-                @endforeach
+                @endif
             </div>
 
-            @if($search)
-                <a href="{{ route('admin.orders.index', ['tab' => 'orders', 'status' => $statusFilter]) }}"
-                    class="text-xs font-bold text-[#047857] hover:underline">
-                    Reset pencarian "{{ $search }}"
-                </a>
-            @endif
+            <form id="qr-quick-lookup-form"
+                class="xl:col-span-5 bg-white border border-[#eaf0ec] rounded-[20px] p-4 sm:p-5 shadow-[0_4px_20px_rgba(10,59,41,0.06)] flex items-center gap-2.5"
+                onsubmit="return openQrVerifyFromInput(event)">
+                <label for="qr-booking-code-input" class="sr-only">Kode booking untuk verifikasi QR check-in</label>
+                <div class="relative flex-1 min-w-0">
+                    <i class="fa-solid fa-qrcode absolute left-3.5 top-1/2 -translate-y-1/2 text-[#047857] text-sm" aria-hidden="true"></i>
+                    <input type="text"
+                        id="qr-booking-code-input"
+                        placeholder="Kode booking QR (mis. CMP-XXXXXX)"
+                        autocomplete="off"
+                        class="w-full min-h-[40px] pl-10 pr-3 rounded-[12px] border border-[#cbd5d0] bg-[#f8fafc] text-xs font-semibold text-[#0f172a] uppercase placeholder:normal-case placeholder:font-normal focus:border-[#047857] outline-hidden">
+                </div>
+                <button type="submit"
+                    class="min-h-[40px] px-4 rounded-[12px] bg-[#0b3b2a] hover:bg-[#14532d] text-white text-xs font-bold whitespace-nowrap transition shrink-0">
+                    Cek QR Check-In
+                </button>
+            </form>
         </div>
 
         <!-- Table Card -->
@@ -106,48 +126,96 @@
                                     <td class="py-4 px-4 font-medium text-[#334155] whitespace-nowrap">{{ $order['date_label'] }}</td>
                                     <td class="py-4 px-4 font-bold text-[#0f172a] whitespace-nowrap">
                                         Rp {{ number_format($order['total_amount'], 0, ',', '.') }}
+                                        @if(! empty($order['payment_method_label']))
+                                            <span class="block text-[11px] font-semibold text-[#475569] mt-0.5">{{ $order['payment_method_label'] }}</span>
+                                        @endif
                                     </td>
-                                    <td class="py-4 px-4 whitespace-nowrap">
+                                    <td class="py-4 px-4">
                                         @if($order['normalized_status'] === 'waiting')
-                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#fef3c7] border border-[#fde68a] text-[#92400e] text-xs font-bold">
+                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#fef3c7] border border-[#fde68a] text-[#92400e] text-xs font-bold whitespace-nowrap">
                                                 MENUNGGU (Belum Bayar)
                                             </span>
                                         @elseif($order['normalized_status'] === 'active')
-                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#dbeafe] border border-[#bfdbfe] text-[#1e40af] text-xs font-bold">
+                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#dbeafe] border border-[#bfdbfe] text-[#1e40af] text-xs font-bold whitespace-nowrap">
                                                 CHECKIN (Lunas)
                                             </span>
                                         @elseif($order['normalized_status'] === 'completed')
-                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#d1fae5] border border-[#a7f3d0] text-[#065f46] text-xs font-bold">
+                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#d1fae5] border border-[#a7f3d0] text-[#065f46] text-xs font-bold whitespace-nowrap">
                                                 SELESAI (Lunas)
                                             </span>
                                         @else
-                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#f1f5f9] border border-[#e2e8f0] text-[#475569] text-xs font-bold">
+                                            <span class="inline-flex px-3 py-1 rounded-full bg-[#f1f5f9] border border-[#e2e8f0] text-[#475569] text-xs font-bold whitespace-nowrap">
                                                 {{ strtoupper($order['raw_status']) }}
                                             </span>
                                         @endif
+
+                                        @if(! empty($order['midtrans_order_id']) || ! empty($order['midtrans_transaction_status']) || ! empty($order['paid_at_label']))
+                                            <div class="mt-1.5 space-y-0.5 text-[11px] text-[#475569]">
+                                                @if(! empty($order['midtrans_order_id']))
+                                                    <p class="font-mono font-semibold text-[#0f172a]">ID: {{ $order['midtrans_order_id'] }}</p>
+                                                @endif
+                                                @if(! empty($order['midtrans_transaction_status']))
+                                                    <p>Midtrans: <span class="font-semibold">{{ strtoupper($order['midtrans_transaction_status']) }}</span></p>
+                                                @endif
+                                                @if(! empty($order['paid_at_label']))
+                                                    <p>Lunas: {{ $order['paid_at_label'] }}</p>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="py-4 px-5 text-right whitespace-nowrap">
-                                        @if($order['normalized_status'] === 'waiting')
-                                            <form action="{{ route('admin.orders.verify', ['type' => $order['order_type'], 'id' => $order['order_id']]) }}" method="POST" class="inline">
-                                                @csrf
-                                                <button type="submit"
-                                                    class="min-h-[38px] px-4 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition">
-                                                    Verifikasi Bayar
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                            @if(! empty($order['detail_url']))
+                                                <a href="{{ $order['detail_url'] }}" target="_blank" rel="noopener noreferrer"
+                                                    class="min-h-[36px] px-3 rounded-[10px] border border-[#cbd5d0] bg-white hover:bg-[#f8fafc] text-[#0f172a] text-xs font-bold inline-flex items-center gap-1 transition">
+                                                    <i class="fa-solid fa-receipt text-[10px]" aria-hidden="true"></i>
+                                                    <span>Bukti</span>
+                                                </a>
+                                            @endif
+
+                                            @if(! empty($order['qr_verify_url']) && in_array($order['raw_status'], ['Confirmed', 'Checked In'], true))
+                                                <a href="{{ $order['qr_verify_url'] }}"
+                                                    class="min-h-[36px] px-3 rounded-[10px] bg-[#ecfdf5] hover:bg-[#d1fae5] border border-[#a7f3d0] text-[#065f46] text-xs font-bold inline-flex items-center gap-1 transition">
+                                                    <i class="fa-solid fa-qrcode text-[10px]" aria-hidden="true"></i>
+                                                    <span>QR</span>
+                                                </a>
+                                            @endif
+
+                                            @if($order['normalized_status'] === 'waiting')
+                                                <form action="{{ route('admin.orders.verify', ['type' => $order['order_type'], 'id' => $order['order_id']]) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit"
+                                                        class="min-h-[36px] px-3.5 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition">
+                                                        Verifikasi Bayar
+                                                    </button>
+                                                </form>
+                                            @elseif($order['normalized_status'] === 'active')
+                                                <button type="button"
+                                                    onclick="openReturnInspectionModal(this)"
+                                                    data-action="{{ route('admin.orders.return', ['type' => $order['order_type'], 'id' => $order['order_id']]) }}"
+                                                    data-code="{{ $order['code'] }}"
+                                                    data-customer="{{ $order['customer_name'] }}"
+                                                    data-summary="{{ $order['detail_summary'] }}"
+                                                    class="min-h-[36px] px-3.5 rounded-[10px] bg-[#0b3b2a] hover:bg-[#14532d] text-white text-xs font-bold transition">
+                                                    Proses Kembali
                                                 </button>
-                                            </form>
-                                        @elseif($order['normalized_status'] === 'active')
-                                            <button type="button"
-                                                onclick="openReturnInspectionModal(this)"
-                                                data-action="{{ route('admin.orders.return', ['type' => $order['order_type'], 'id' => $order['order_id']]) }}"
-                                                data-code="{{ $order['code'] }}"
-                                                data-customer="{{ $order['customer_name'] }}"
-                                                data-summary="{{ $order['detail_summary'] }}"
-                                                class="min-h-[38px] px-4 rounded-[10px] bg-[#0b3b2a] hover:bg-[#14532d] text-white text-xs font-bold transition">
-                                                Proses Kembali
-                                            </button>
-                                        @else
-                                            <span class="text-sm font-bold text-[#64748b]">Transaksi Closed</span>
-                                        @endif
+                                            @elseif(empty($order['detail_url']))
+                                                <span class="text-xs font-bold text-[#64748b]">Transaksi Closed</span>
+                                            @endif
+
+                                            @if(! empty($order['can_cancel']))
+                                                <form action="{{ route('admin.orders.cancel', ['type' => $order['order_type'], 'id' => $order['order_id']]) }}"
+                                                    method="POST"
+                                                    class="inline"
+                                                    onsubmit="return confirm('Batalkan pesanan {{ $order['code'] }}?')">
+                                                    @csrf
+                                                    <button type="submit"
+                                                        class="min-h-[36px] px-3 rounded-[10px] bg-[#ffe4e6] hover:bg-[#fecdd3] text-[#be123c] text-xs font-bold transition">
+                                                        Batalkan
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -290,4 +358,20 @@
 
 @push('modals')
     @include('components.return-inspection-modal')
+@endpush
+
+@push('scripts')
+<script>
+    function openQrVerifyFromInput(event) {
+        event.preventDefault();
+        const input = document.getElementById('qr-booking-code-input');
+        const code = (input ? input.value : '').trim().toUpperCase();
+        if (!code) {
+            if (input) input.focus();
+            return false;
+        }
+        window.location.href = `/check-in/verify/${encodeURIComponent(code)}`;
+        return false;
+    }
+</script>
 @endpush

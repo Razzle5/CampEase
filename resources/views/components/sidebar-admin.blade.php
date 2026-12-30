@@ -87,6 +87,11 @@
                 <i class="fa-solid fa-clock-rotate-left w-5 text-center text-xs" aria-hidden="true"></i>
                 <span>Log Aktivitas</span>
             </a>
+            <a href="{{ route('admin.users.index') }}"
+                class="min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-[12px] text-[13px] transition {{ request()->routeIs('admin.users.*') ? 'bg-[#1f5c43] border-l-4 border-[#4ade80] text-white font-bold' : 'text-[#d3e8dc] font-medium hover:bg-[#164a36] hover:text-white' }}">
+                <i class="fa-solid fa-users w-5 text-center text-xs" aria-hidden="true"></i>
+                <span>Akun Pelanggan</span>
+            </a>
             <a href="{{ route('admin.staff.index') }}"
                 class="min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-[12px] text-[13px] transition {{ request()->routeIs('admin.staff.*') ? 'bg-[#1f5c43] border-l-4 border-[#4ade80] text-white font-bold' : 'text-[#d3e8dc] font-medium hover:bg-[#164a36] hover:text-white' }}">
                 <i class="fa-solid fa-id-badge w-5 text-center text-xs" aria-hidden="true"></i>

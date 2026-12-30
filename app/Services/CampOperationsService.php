@@ -22,6 +22,10 @@ class CampOperationsService
     public function getUnifiedOrders(?string $search = null, ?string $statusFilter = null): Collection
     {
         $orders = collect();
+        $midtrans = app(MidtransService::class);
+        $hasSpotMidtransCols = Schema::hasTable('spot_bookings') && Schema::hasColumn('spot_bookings', 'midtrans_order_id');
+        $hasRentalMidtransCols = Schema::hasTable('equipment_rentals') && Schema::hasColumn('equipment_rentals', 'midtrans_order_id');
+        $cancellableStatuses = ['Pending', 'Menunggu Pembayaran', 'Menunggu Verifikasi', 'Confirmed'];
 
         if (Schema::hasTable('equipment_rentals')) {
             $rentals = EquipmentRental::with('user')->latest()->get();
@@ -31,6 +35,11 @@ class CampOperationsService
                     ->implode(', ');
 
                 $normalized = $this->normalizeOrderStatus($rental->status);
+                $paymentMethodLabel = null;
+                if ($hasRentalMidtransCols && ! empty($rental->payment_method)) {
+                    $paymentMethodLabel = $midtrans->findPaymentMethod($rental->payment_method)['name']
+                        ?? strtoupper(str_replace('_', ' ', (string) $rental->payment_method));
+                }
 
                 $orders->push([
                     'order_type' => 'rental',
@@ -46,6 +55,13 @@ class CampOperationsService
                     'total_amount' => (float) $rental->grand_total,
                     'raw_status' => $rental->status,
                     'normalized_status' => $normalized,
+                    'payment_method_label' => $paymentMethodLabel,
+                    'midtrans_order_id' => $hasRentalMidtransCols ? $rental->midtrans_order_id : null,
+                    'midtrans_transaction_status' => $hasRentalMidtransCols ? $rental->midtrans_transaction_status : null,
+                    'paid_at_label' => ($hasRentalMidtransCols && $rental->paid_at) ? $rental->paid_at->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB' : null,
+                    'can_cancel' => in_array($rental->status, $cancellableStatuses, true),
+                    'detail_url' => null,
+                    'qr_verify_url' => null,
                 ]);
             }
         }
@@ -54,6 +70,11 @@ class CampOperationsService
             $spots = SpotBooking::with('user')->latest()->get();
             foreach ($spots as $spot) {
                 $normalized = $this->normalizeOrderStatus($spot->status);
+                $paymentMethodLabel = null;
+                if ($hasSpotMidtransCols && ! empty($spot->payment_method)) {
+                    $paymentMethodLabel = $midtrans->findPaymentMethod($spot->payment_method)['name']
+                        ?? strtoupper(str_replace('_', ' ', (string) $spot->payment_method));
+                }
 
                 $orders->push([
                     'order_type' => 'spot',
@@ -69,6 +90,13 @@ class CampOperationsService
                     'total_amount' => (float) $spot->total_price,
                     'raw_status' => $spot->status,
                     'normalized_status' => $normalized,
+                    'payment_method_label' => $paymentMethodLabel,
+                    'midtrans_order_id' => $hasSpotMidtransCols ? $spot->midtrans_order_id : null,
+                    'midtrans_transaction_status' => $hasSpotMidtransCols ? $spot->midtrans_transaction_status : null,
+                    'paid_at_label' => ($hasSpotMidtransCols && $spot->paid_at) ? $spot->paid_at->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB' : null,
+                    'can_cancel' => in_array($spot->status, $cancellableStatuses, true),
+                    'detail_url' => route('booking.show', $spot->booking_code),
+                    'qr_verify_url' => route('checkin.qr.verify', $spot->booking_code),
                 ]);
             }
         }
@@ -92,6 +120,13 @@ class CampOperationsService
                     'total_amount' => (float) $booking->total_price,
                     'raw_status' => $booking->booking_status,
                     'normalized_status' => $normalized,
+                    'payment_method_label' => $booking->payment?->payment_method,
+                    'midtrans_order_id' => null,
+                    'midtrans_transaction_status' => $booking->payment?->payment_status,
+                    'paid_at_label' => $booking->payment?->verified_at ? $booking->payment->verified_at->timezone('Asia/Jakarta')->format('d M Y H:i').' WIB' : null,
+                    'can_cancel' => in_array($booking->booking_status, $cancellableStatuses, true),
+                    'detail_url' => route('booking.show', $booking->booking_code),
+                    'qr_verify_url' => null,
                 ]);
             }
         }
@@ -108,7 +143,8 @@ class CampOperationsService
                 return str_contains(mb_strtolower($row['code']), $needle)
                     || str_contains(mb_strtolower($row['customer_name']), $needle)
                     || str_contains(mb_strtolower($row['detail_summary']), $needle)
-                    || str_contains(mb_strtolower($row['whatsapp_number'] ?? ''), $needle);
+                    || str_contains(mb_strtolower($row['whatsapp_number'] ?? ''), $needle)
+                    || str_contains(mb_strtolower($row['midtrans_order_id'] ?? ''), $needle);
             })->values();
         }
 

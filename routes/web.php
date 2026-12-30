@@ -138,6 +138,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/{type}/{id}/verify', [AdminOrderController::class, 'verifyPayment'])->name('orders.verify');
     Route::post('/orders/{type}/{id}/return', [AdminOrderController::class, 'processReturn'])->name('orders.return');
+    Route::post('/orders/{type}/{id}/cancel', [AdminOrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/fines/{id}/settle', [AdminOrderController::class, 'settleFine'])->name('fines.settle');
 
     // Denah & Area Camping (Figma: Denah Admin / Booking)
@@ -152,6 +153,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/warehouse/{id}/adjust-stock', [AdminWarehouseController::class, 'adjustStock'])->name('warehouse.adjust-stock');
     Route::post('/warehouse/{id}/report-damage', [AdminWarehouseController::class, 'reportDamage'])->name('warehouse.report-damage');
     Route::post('/warehouse/{id}/resolve-damage', [AdminWarehouseController::class, 'resolveDamage'])->name('warehouse.resolve-damage');
+    Route::post('/warehouse/{id}/toggle-active', [AdminWarehouseController::class, 'toggleActive'])->name('warehouse.toggle-active');
+    Route::delete('/warehouse/{id}', [AdminWarehouseController::class, 'destroy'])->name('warehouse.destroy');
 
     Route::resource('locations', AdminLocationController::class);
     Route::resource('categories', AdminCategoryController::class);

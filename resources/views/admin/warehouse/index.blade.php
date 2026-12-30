@@ -133,6 +133,24 @@
                                                 <i class="fa-regular fa-pen-to-square text-[11px]" aria-hidden="true"></i>
                                                 <span>Edit</span>
                                             </button>
+                                            <form action="{{ route('admin.warehouse.toggle-active', $eq->id) }}" method="POST" class="inline">
+                                                @csrf
+                                                <button type="submit"
+                                                    aria-label="{{ $eq->is_active ? 'Nonaktifkan' : 'Aktifkan' }} {{ $eq->name }}"
+                                                    class="h-[34px] px-2.5 rounded-[8px] text-xs font-bold inline-flex items-center gap-1 transition {{ $eq->is_active ? 'bg-[#fef3c7] hover:bg-[#fde68a] text-[#92400e]' : 'bg-[#d1fae5] hover:bg-[#a7f3d0] text-[#065f46]' }}">
+                                                    <span>{{ $eq->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</span>
+                                                </button>
+                                            </form>
+                                            <form action="{{ route('admin.warehouse.destroy', $eq->id) }}" method="POST" class="inline" onsubmit="return confirm('Hapus barang {{ $eq->name }} secara permanen?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                    @if($eq->rented_stock > 0) disabled title="Tidak dapat dihapus saat masih disewa" @endif
+                                                    aria-label="Hapus {{ $eq->name }}"
+                                                    class="h-[34px] w-[34px] rounded-[8px] text-xs font-bold inline-flex items-center justify-center transition {{ $eq->rented_stock > 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-[#ffe4e6] hover:bg-[#fecdd3] text-[#be123c]' }}">
+                                                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>

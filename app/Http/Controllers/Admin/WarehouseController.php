@@ -236,6 +236,39 @@ class WarehouseController extends Controller
         return back()->with('success', $msg);
     }
 
+    public function toggleActive(int $id): RedirectResponse
+    {
+        $equipment = Equipment::findOrFail($id);
+        $nextState = ! $equipment->is_active;
+        $equipment->update(['is_active' => $nextState]);
+
+        $label = $nextState ? 'diaktifkan' : 'dinonaktifkan';
+        ActivityLog::log('Ubah Status Barang', "Admin {$label} barang {$equipment->name} ({$equipment->code}).");
+
+        return back()->with('success', "Barang {$equipment->name} berhasil {$label}.");
+    }
+
+    public function destroy(int $id): RedirectResponse
+    {
+        $equipment = Equipment::findOrFail($id);
+        if ($equipment->rented_stock > 0) {
+            return back()->with('error', "Barang {$equipment->name} sedang disewa ({$equipment->rented_stock} unit) dan tidak dapat dihapus.");
+        }
+
+        if ($equipment->image && str_starts_with($equipment->image, '/storage/equipments/')) {
+            $relative = ltrim(str_replace('/storage/', '', $equipment->image), '/');
+            Storage::disk('public')->delete($relative);
+        }
+
+        $name = $equipment->name;
+        $code = $equipment->code;
+        $equipment->delete();
+
+        ActivityLog::log('Hapus Barang Gudang', "Admin menghapus barang {$name} ({$code}) dari inventaris.");
+
+        return back()->with('success', "Barang {$name} ({$code}) berhasil dihapus dari inventaris.");
+    }
+
     /**
      * Resolve uploaded equipment photo or fallback URL, cleaning up replaced local files.
      */
