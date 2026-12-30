@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Equipment;
 use App\Models\EquipmentRental;
 use App\Models\SpotBooking;
 use App\Models\User;
@@ -38,6 +39,18 @@ class MidtransPaymentTest extends TestCase
         ]);
 
         $user = User::factory()->create(['role' => 'user', 'email' => 'buyer@example.com']);
+
+        Equipment::create([
+            'code' => 'EQ-DOME',
+            'slug' => 'tenda-dome',
+            'name' => 'Tenda Dome 4P',
+            'category' => 'Tenda & Shelter',
+            'price_per_day' => 50000,
+            'total_stock' => 5,
+            'rented_stock' => 0,
+            'damaged_stock' => 0,
+            'is_active' => true,
+        ]);
 
         $response = $this->actingAs($user)
             ->withSession([

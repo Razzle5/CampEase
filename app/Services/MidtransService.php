@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\PaymentConfirmationMail;
 use App\Models\EquipmentRental;
 use App\Models\SpotBooking;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -384,25 +387,83 @@ class MidtransService
             return $attrs;
         };
 
+        $confirmedSpots = [];
+
         if (Schema::hasTable('spot_bookings')) {
-            $spots = SpotBooking::where('midtrans_order_id', $orderId)->get();
+            $spots = SpotBooking::with('user')->where('midtrans_order_id', $orderId)->get();
             foreach ($spots as $spot) {
                 $spot->update($buildUpdate($spot->status, $spot->paid_at?->toDateTimeString()));
                 $updated = true;
+                if ($mappedStatus === 'Confirmed' && empty($spot->confirmation_sent_at)) {
+                    $confirmedSpots[] = $spot->fresh(['user']);
+                }
             }
         }
 
+        $linkedRental = null;
         if (Schema::hasTable('equipment_rentals')) {
             $rentals = EquipmentRental::where('midtrans_order_id', $orderId)->get();
             foreach ($rentals as $rental) {
                 $rental->update($buildUpdate($rental->status, $rental->paid_at?->toDateTimeString()));
                 $updated = true;
+                $linkedRental ??= $rental->fresh();
             }
+        }
+
+        if (count($confirmedSpots) > 0) {
+            $this->sendConfirmationEmails($confirmedSpots, $linkedRental);
         }
 
         return [
             'updated' => $updated,
             'status' => $mappedStatus,
         ];
+    }
+
+    /**
+     * Send payment confirmation email with QR check-in once per booking.
+     *
+     * @param  array<int, SpotBooking|null>  $spots
+     */
+    private function sendConfirmationEmails(array $spots, ?EquipmentRental $linkedRental): void
+    {
+        if (! Schema::hasColumn('spot_bookings', 'confirmation_sent_at')) {
+            return;
+        }
+
+        $qr = app(QrCodeService::class);
+
+        foreach ($spots as $spot) {
+            if (! $spot || ! empty($spot->confirmation_sent_at)) {
+                continue;
+            }
+
+            $email = $spot->user?->email;
+            if (! is_string($email) || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+
+            $methodInfo = ! empty($spot->payment_method) ? $this->findPaymentMethod($spot->payment_method) : null;
+            $methodLabel = $methodInfo['name']
+                ?? ($spot->midtrans_payment_type ? strtoupper(str_replace('_', ' ', $spot->midtrans_payment_type)) : 'Midtrans');
+
+            try {
+                Mail::to($email)->send(new PaymentConfirmationMail(
+                    spotBooking: $spot,
+                    linkedRental: $linkedRental,
+                    qrPngUrl: $qr->signedPngUrl($spot->booking_code),
+                    detailUrl: route('booking.show', $spot->booking_code),
+                    paymentMethodLabel: $methodLabel,
+                ));
+
+                $spot->update(['confirmation_sent_at' => now()]);
+            } catch (\Throwable $e) {
+                // Keep webhook returning 200 so Midtrans does not retry endlessly on mail hiccups.
+                Log::warning('Failed sending payment confirmation email', [
+                    'booking_code' => $spot->booking_code,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

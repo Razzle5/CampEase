@@ -16,28 +16,33 @@
             </div>
 
             <!-- Contact Info -->
-            <div class="flex flex-wrap items-center gap-6 text-xs text-emerald-100/80">
+            <div class="flex flex-wrap items-center gap-6 text-xs text-emerald-100/90">
                 <span class="flex items-center gap-2">
-                    <i class="fa-solid fa-location-dot text-[#4ADE80]"></i>
-                    Basecamp CampEase, Lembang & Batu
+                    <i class="fa-solid fa-location-dot text-[#4ADE80]" aria-hidden="true"></i>
+                    Basecamp CampEase, Gunung Lestari
                 </span>
-                <span class="flex items-center gap-2">
-                    <i class="fa-brands fa-whatsapp text-[#4ADE80]"></i>
+                <a href="https://wa.me/6281234567890?text={{ urlencode('Halo Admin CampEase, saya ingin bertanya seputar reservasi camping.') }}"
+                   target="_blank" rel="noopener noreferrer"
+                   class="flex items-center gap-2 hover:text-white transition">
+                    <i class="fa-brands fa-whatsapp text-[#4ADE80]" aria-hidden="true"></i>
                     +62 812-3456-7890
-                </span>
-                <span class="flex items-center gap-2">
-                    <i class="fa-solid fa-envelope text-[#4ADE80]"></i>
-                    support@campease.id
-                </span>
+                </a>
+                <a href="mailto:support@campease.my.id" class="flex items-center gap-2 hover:text-white transition">
+                    <i class="fa-solid fa-envelope text-[#4ADE80]" aria-hidden="true"></i>
+                    support@campease.my.id
+                </a>
             </div>
         </div>
 
-        <div class="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-[11px] text-emerald-200/60 gap-2">
+        <div class="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-[11px] text-emerald-200/80 gap-2">
             <p>&copy; {{ date('Y') }} CampEase Indonesia. All rights reserved.</p>
-            <div class="flex items-center gap-5">
+            <div class="flex flex-wrap items-center gap-5">
                 <a href="{{ route('guest.home') }}" class="hover:text-white transition">Beranda</a>
                 <a href="{{ route('guest.booking') }}" class="hover:text-white transition">Booking</a>
                 <a href="{{ route('guest.about') }}" class="hover:text-white transition">Tentang Kami</a>
+                <a href="{{ route('guest.info') }}#refund" class="hover:text-white transition">Syarat &amp; Refund</a>
+                <a href="{{ route('guest.info') }}#faq" class="hover:text-white transition">FAQ</a>
+                <a href="{{ route('guest.info') }}#kontak-cs" class="hover:text-white transition">Kontak CS</a>
             </div>
         </div>
     </div>

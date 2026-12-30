@@ -21,8 +21,8 @@
                 <a href="{{ route('guest.about') }}" class="py-1 text-sm font-medium transition {{ request()->routeIs('guest.about') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
                     Tentang Kami
                 </a>
-                <a href="{{ route('guest.home') }}#kontak" class="py-1 text-sm font-medium text-gray-300 hover:text-white transition">
-                    Kontak
+                <a href="{{ route('guest.info') }}#kontak-cs" class="py-1 text-sm font-medium transition {{ request()->routeIs('guest.info') ? 'text-white border-b-2 border-white' : 'text-gray-300 hover:text-white' }}">
+                    Info &amp; Kontak
                 </a>
             </nav>
 

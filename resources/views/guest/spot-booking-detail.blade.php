@@ -241,6 +241,21 @@
                     </div>
                 @endif
 
+                @if($isPaid && ! empty($qrSvg))
+                    <div class="p-4 rounded-xl bg-[#F8FAF7] border border-dashed border-[#9EB9A7] flex flex-col sm:flex-row items-center gap-4">
+                        <div class="w-28 h-28 bg-white rounded-xl border border-[#D4DFD8] p-2 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+                            {!! $qrSvg !!}
+                        </div>
+                        <div class="text-center sm:text-left min-w-0">
+                            <p class="text-sm font-extrabold text-[#163A2B]">QR Code Check-In</p>
+                            <p class="text-xs text-[#526058] mt-1 leading-relaxed">
+                                Tunjukkan kode QR ini kepada petugas di Basecamp Gunung Lestari untuk check-in cepat tanpa antre.
+                            </p>
+                            <p class="text-xs font-mono font-bold text-[#163A2B] mt-2">{{ $spotBooking->booking_code }}</p>
+                        </div>
+                    </div>
+                @endif
+
                 @if($canResumeMidtrans)
                     <div id="detail-payment-feedback" role="alert" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

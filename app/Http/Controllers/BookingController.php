@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Review;
 use App\Models\SpotBooking;
 use App\Services\MidtransService;
+use App\Services\QrCodeService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -153,7 +154,7 @@ class BookingController extends Controller
     /**
      * Show booking detail, payment instructions, and extension request.
      */
-    public function show(string $code, MidtransService $midtrans): View
+    public function show(string $code, MidtransService $midtrans, QrCodeService $qr): View
     {
         $booking = Booking::with([
             'accommodation.location',
@@ -186,6 +187,8 @@ class BookingController extends Controller
             $midtransEnabled = $midtrans->isConfigured();
             $midtransClientKey = $midtrans->clientKey();
             $midtransSnapJsUrl = $midtrans->snapJsUrl();
+            $qrSvg = $qr->renderSvg($qr->checkInUrl($spotBooking->booking_code));
+            $qrPngUrl = $qr->signedPngUrl($spotBooking->booking_code);
 
             return view('guest.spot-booking-detail', compact(
                 'spotBooking',
@@ -193,7 +196,9 @@ class BookingController extends Controller
                 'paymentMethodInfo',
                 'midtransEnabled',
                 'midtransClientKey',
-                'midtransSnapJsUrl'
+                'midtransSnapJsUrl',
+                'qrSvg',
+                'qrPngUrl'
             ));
         }
 

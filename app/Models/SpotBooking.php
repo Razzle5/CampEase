@@ -30,6 +30,7 @@ class SpotBooking extends Model
         'midtrans_transaction_status',
         'midtrans_payment_type',
         'paid_at',
+        'confirmation_sent_at',
         'status',
     ];
 
@@ -42,6 +43,7 @@ class SpotBooking extends Model
         'guest_fee_per_person' => 'decimal:2',
         'total_price' => 'decimal:2',
         'paid_at' => 'datetime',
+        'confirmation_sent_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

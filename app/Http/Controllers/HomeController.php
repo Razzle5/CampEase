@@ -8,6 +8,7 @@ use App\Models\Equipment;
 use App\Models\EquipmentRental;
 use App\Models\Location;
 use App\Models\SpotBooking;
+use App\Services\EquipmentAvailabilityService;
 use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -646,7 +647,7 @@ class HomeController extends Controller
         return null;
     }
 
-    public function explore(Request $request): View
+    public function explore(Request $request, EquipmentAvailabilityService $equipmentAvailability): View
     {
         $areas = $this->getCampingAreasConfig();
         $spotSchedules = $this->getSpotSchedules();
@@ -659,6 +660,7 @@ class HomeController extends Controller
         $guestFeePerPerson = 20000;
         $defaultArea = array_key_first($areas);
         $equipments = $this->getEquipmentCatalog();
+        $equipmentSchedules = $equipmentAvailability->getEquipmentSchedules();
         $pendingSpotDraft = session('pending_spot_draft');
 
         return view('guest.explore', compact(
@@ -668,6 +670,7 @@ class HomeController extends Controller
             'guestFeePerPerson',
             'defaultArea',
             'equipments',
+            'equipmentSchedules',
             'pendingSpotDraft'
         ));
     }
@@ -762,7 +765,7 @@ class HomeController extends Controller
         return redirect()->route('guest.booking');
     }
 
-    public function checkoutBookingOrder(Request $request): RedirectResponse
+    public function checkoutBookingOrder(Request $request, EquipmentAvailabilityService $equipmentAvailability): RedirectResponse
     {
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
@@ -812,6 +815,17 @@ class HomeController extends Controller
         }
 
         $hasEquipment = count($normalizedItems) > 0;
+        if ($hasEquipment) {
+            $equipmentConflict = $equipmentAvailability->validateRequestedItems(
+                $normalizedItems,
+                $validated['pickup_date'],
+                $validated['return_date']
+            );
+            if ($equipmentConflict !== null) {
+                return back()->withInput()->with('error', $equipmentConflict);
+            }
+        }
+
         $pickup = Carbon::parse($validated['pickup_date']);
         $return = Carbon::parse($validated['return_date']);
         $nights = max(1, $pickup->diffInDays($return));
@@ -894,7 +908,7 @@ class HomeController extends Controller
         ));
     }
 
-    public function processPayment(Request $request, MidtransService $midtrans): JsonResponse|RedirectResponse
+    public function processPayment(Request $request, MidtransService $midtrans, EquipmentAvailabilityService $equipmentAvailability): JsonResponse|RedirectResponse
     {
         $checkout = session('pending_checkout');
         if (! $checkout) {
@@ -940,6 +954,25 @@ class HomeController extends Controller
             }
 
             return redirect()->route('guest.booking')->with('error', $conflictMessage);
+        }
+
+        if (count($checkout['items'] ?? []) > 0) {
+            $equipmentConflict = $equipmentAvailability->validateRequestedItems(
+                $checkout['items'],
+                (string) $checkout['pickup_date_raw'],
+                (string) $checkout['return_date_raw']
+            );
+            if ($equipmentConflict !== null) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => $equipmentConflict,
+                        'redirect_url' => route('guest.booking'),
+                    ], 422);
+                }
+
+                return redirect()->route('guest.booking')->with('error', $equipmentConflict);
+            }
         }
 
         $bookingCode = 'CMP-'.strtoupper(Str::random(6));
@@ -1201,5 +1234,10 @@ class HomeController extends Controller
         $locations = Location::where('status', 'active')->withCount('accommodations')->get();
 
         return view('guest.about', compact('locations'));
+    }
+
+    public function info(): View
+    {
+        return view('guest.info');
     }
 }

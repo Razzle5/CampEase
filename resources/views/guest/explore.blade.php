@@ -219,7 +219,8 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4" id="booking-equipment-grid">
                             @foreach($equipments as $item)
                                 <div class="bk-equipment-card bg-white rounded-xl border border-gray-200 p-3.5 shadow-md hover:shadow-xl transition flex flex-col justify-between"
-                                     data-category="{{ $item['category'] }}">
+                                     data-category="{{ $item['category'] }}"
+                                     data-equipment-id="{{ $item['id'] }}">
                                     <div>
                                         <div class="h-32 bg-gray-50 rounded-lg overflow-hidden mb-3 flex items-center justify-center border border-gray-100">
                                             <img src="{{ $item['image'] }}"
@@ -230,7 +231,7 @@
                                             <span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-[10px] font-semibold">
                                                 {{ $item['category'] }}
                                             </span>
-                                            <span class="px-2 py-0.5 rounded-md {{ ($item['stock_ready'] ?? 0) > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600' }} text-[10px] font-bold">
+                                            <span class="bk-stock-badge px-2 py-0.5 rounded-md {{ ($item['stock_ready'] ?? 0) > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600' }} text-[10px] font-bold">
                                                 {{ ($item['stock_ready'] ?? 0) > 0 ? 'Stok: ' . $item['stock_ready'] : 'Habis' }}
                                             </span>
                                         </div>
@@ -246,17 +247,13 @@
                                         <span class="text-xs sm:text-sm font-extrabold text-gray-900">
                                             Rp {{ number_format($item['price'], 0, ',', '.') }}
                                         </span>
-                                        @if(($item['stock_ready'] ?? 0) > 0)
-                                            <button type="button"
-                                                    onclick="addEquipmentById('{{ $item['id'] }}')"
-                                                    class="px-3 py-1.5 rounded-full bg-[#144525] hover:bg-[#0D331A] text-white text-[11px] font-semibold transition cursor-pointer shrink-0 flex items-center gap-1">
-                                                <span>+ Sewa</span>
-                                            </button>
-                                        @else
-                                            <span class="px-3 py-1.5 rounded-full bg-gray-100 text-gray-400 text-[11px] font-semibold shrink-0 cursor-not-allowed">
-                                                Habis
-                                            </span>
-                                        @endif
+                                        <button type="button"
+                                                data-rent-btn="{{ $item['id'] }}"
+                                                onclick="addEquipmentById('{{ $item['id'] }}')"
+                                                @if(($item['stock_ready'] ?? 0) <= 0) disabled @endif
+                                                class="bk-rent-btn px-3 py-1.5 rounded-full {{ ($item['stock_ready'] ?? 0) > 0 ? 'bg-[#144525] hover:bg-[#0D331A] text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed' }} text-[11px] font-semibold transition shrink-0 flex items-center gap-1">
+                                            <span>{{ ($item['stock_ready'] ?? 0) > 0 ? '+ Sewa' : 'Habis' }}</span>
+                                        </button>
                                     </div>
                                 </div>
                             @endforeach
@@ -1510,8 +1507,8 @@
         const ordMethodEl = document.getElementById('ord_pickup_method');
         const ordFormEl = document.getElementById('booking-equipment-form');
 
-        if (ordPickupEl) ordPickupEl.addEventListener('change', recalculateOrderCard);
-        if (ordReturnEl) ordReturnEl.addEventListener('change', recalculateOrderCard);
+        if (ordPickupEl) ordPickupEl.addEventListener('change', () => { refreshEquipmentAvailabilityUI(); recalculateOrderCard(); });
+        if (ordReturnEl) ordReturnEl.addEventListener('change', () => { refreshEquipmentAvailabilityUI(); recalculateOrderCard(); });
         if (ordMethodEl) ordMethodEl.addEventListener('change', recalculateOrderCard);
         if (ordFormEl) {
             ordFormEl.addEventListener('submit', () => {
@@ -1522,6 +1519,7 @@
             });
         }
 
+        refreshEquipmentAvailabilityUI();
         renderOrdItems();
         recalculateOrderCard();
     });
@@ -1555,10 +1553,80 @@
         });
     }
 
+    // --- Equipment Cart Logic inside Form Pemesanan CampEase ---
+    const EQUIPMENT_CATALOG = @json($equipments);
+    const EQUIPMENT_SCHEDULES = @json($equipmentSchedules);
+    let ordCart = [];
+
+    function getEquipmentAvailableForRange(slug) {
+        const meta = EQUIPMENT_SCHEDULES.stock && EQUIPMENT_SCHEDULES.stock[slug];
+        if (!meta) return 0;
+
+        const pickupVal = document.getElementById('ord_pickup_date')?.value || toIsoDate(todayLocal);
+        let returnVal = document.getElementById('ord_return_date')?.value || addDaysIso(pickupVal, 1);
+        if (returnVal <= pickupVal) {
+            returnVal = addDaysIso(pickupVal, 1);
+        }
+
+        const rentals = (EQUIPMENT_SCHEDULES.rentals && EQUIPMENT_SCHEDULES.rentals[slug]) || [];
+        const reserved = rentals.reduce((sum, r) => {
+            return (r.start < returnVal && r.end > pickupVal) ? sum + Number(r.qty || 0) : sum;
+        }, 0);
+
+        return Math.max(0, Number(meta.usable || 0) - reserved);
+    }
+
+    function refreshEquipmentAvailabilityUI() {
+        document.querySelectorAll('.bk-equipment-card').forEach((card) => {
+            const slug = card.getAttribute('data-equipment-id');
+            const available = getEquipmentAvailableForRange(slug);
+            const badge = card.querySelector('.bk-stock-badge');
+            const btn = card.querySelector('.bk-rent-btn');
+
+            if (badge) {
+                badge.textContent = available > 0 ? `Stok: ${available}` : 'Habis';
+                badge.className = 'bk-stock-badge px-2 py-0.5 rounded-md text-[10px] font-bold ' +
+                    (available > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600');
+            }
+            if (btn) {
+                btn.disabled = available <= 0;
+                btn.innerHTML = `<span>${available > 0 ? '+ Sewa' : 'Habis'}</span>`;
+                btn.className = 'bk-rent-btn px-3 py-1.5 rounded-full text-[11px] font-semibold transition shrink-0 flex items-center gap-1 ' +
+                    (available > 0 ? 'bg-[#144525] hover:bg-[#0D331A] text-white cursor-pointer' : 'bg-gray-100 text-gray-400 cursor-not-allowed');
+            }
+        });
+
+        let changed = false;
+        ordCart = ordCart.filter((item) => {
+            const available = getEquipmentAvailableForRange(item.id);
+            if (available <= 0) {
+                changed = true;
+                return false;
+            }
+            if (item.qty > available) {
+                item.qty = available;
+                changed = true;
+            }
+            return true;
+        });
+
+        if (changed) {
+            renderOrdItems();
+        }
+    }
+
     function addEquipmentById(id) {
         const found = EQUIPMENT_CATALOG.find(item => item.id === id);
         if (!found) return;
+        const available = getEquipmentAvailableForRange(id);
         const existing = ordCart.find(i => i.id === id);
+        const nextQty = (existing ? existing.qty : 0) + 1;
+
+        if (nextQty > available) {
+            alert(`Stok ${found.name} tersisa ${available} unit pada tanggal yang dipilih.`);
+            return;
+        }
+
         if (existing) {
             existing.qty += 1;
         } else {
@@ -1573,10 +1641,6 @@
         renderOrdItems();
         recalculateOrderCard();
     }
-
-    // --- Equipment Cart Logic inside Form Pemesanan CampEase ---
-    const EQUIPMENT_CATALOG = @json($equipments);
-    let ordCart = [];
 
     function formatRupiahCompact(amount) {
         return 'Rp' + Math.round(amount).toLocaleString('id-ID');
@@ -1621,30 +1685,22 @@
     function addEquipmentFromSelect(selectEl) {
         const id = selectEl.value;
         if (!id) return;
-        const found = EQUIPMENT_CATALOG.find(item => item.id === id);
-        if (found) {
-            const existing = ordCart.find(i => i.id === id);
-            if (existing) {
-                existing.qty += 1;
-            } else {
-                ordCart.push({
-                    id: found.id,
-                    name: found.name,
-                    price: Number(found.cart_price),
-                    image: found.image,
-                    qty: 1
-                });
-            }
-            renderOrdItems();
-            recalculateOrderCard();
-        }
+        addEquipmentById(id);
         selectEl.value = '';
     }
 
     function changeOrdItemQty(index, delta) {
         if (!ordCart[index]) return;
-        ordCart[index].qty += delta;
-        if (ordCart[index].qty <= 0) {
+        const item = ordCart[index];
+        if (delta > 0) {
+            const available = getEquipmentAvailableForRange(item.id);
+            if (item.qty + delta > available) {
+                alert(`Stok ${item.name} tersisa ${available} unit pada tanggal yang dipilih.`);
+                return;
+            }
+        }
+        item.qty += delta;
+        if (item.qty <= 0) {
             ordCart.splice(index, 1);
         }
         renderOrdItems();

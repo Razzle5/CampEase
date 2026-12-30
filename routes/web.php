@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\WarehouseController as AdminWarehouseController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CheckInQrController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\ProfileController;
@@ -35,6 +36,8 @@ Route::get('/', [HomeController::class, 'index'])->name('guest.home');
 Route::post('/sewa-peralatan', [HomeController::class, 'storeEquipmentRental'])->name('guest.equipment.rent');
 Route::get('/accommodation/{slug}', [HomeController::class, 'show'])->name('guest.accommodation.show');
 Route::get('/about', [HomeController::class, 'about'])->name('guest.about');
+Route::get('/informasi', [HomeController::class, 'info'])->name('guest.info');
+Route::get('/bookings/qr/{code}.png', [CheckInQrController::class, 'image'])->name('booking.qr-image');
 
 Route::post('/midtrans/notification', [MidtransController::class, 'notification'])->name('midtrans.notification');
 
@@ -89,6 +92,11 @@ Route::middleware(['auth', 'role:user,staff,admin'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+});
+
+Route::middleware(['auth', 'role:staff,admin'])->group(function () {
+    Route::get('/check-in/verify/{code}', [CheckInQrController::class, 'verify'])->name('checkin.qr.verify');
+    Route::post('/check-in/verify/{code}/confirm', [CheckInQrController::class, 'confirm'])->name('checkin.qr.confirm');
 });
 
 /*
