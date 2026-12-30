@@ -349,6 +349,7 @@ class HomeController extends Controller
                             'y' => (float) $spot->pos_y,
                             'price' => (int) $spot->price_per_night,
                             'status' => $spot->status,
+                            'image' => $this->resolveSpotPreviewImage($areaCode, $spot->code),
                         ])->values()->all(),
                     ];
                 })
@@ -359,13 +360,59 @@ class HomeController extends Controller
     }
 
     /**
+     * Resolve one specific preview photo URL for a camping spot code.
+     */
+    private function resolveSpotPreviewImage(string $areaCode, string $spotCode): string
+    {
+        $spotMap = [
+            'A-001' => 'images/gallery/zona-a/zona-a-1.jpg',
+            'A-002' => 'images/gallery/zona-a/zona-a-2.jpg',
+            'A-003' => 'images/gallery/zona-a/zona-a-3.jpg',
+            'A-004' => 'images/gallery/zona-a/zona-a-4.jpg',
+            'A-005' => 'images/gallery/zona-a/zona-a-1.jpg',
+            'B-001' => 'images/gallery/zona-b/zona-b-1.jpg',
+            'B-002' => 'images/gallery/zona-b/zona-b-2.jpg',
+            'B-003' => 'images/gallery/zona-b/zona-b-3.jpg',
+            'B-004' => 'images/gallery/zona-b/zona-b-4.jpg',
+            'B-005' => 'images/gallery/zona-b/zona-b-2.jpg',
+            'C-001' => 'images/gallery/zona-c/zona-c-1.jpg',
+            'C-002' => 'images/gallery/zona-c/zona-c-2.jpg',
+            'C-003' => 'images/gallery/zona-c/zona-c-3.jpg',
+            'C-004' => 'images/gallery/zona-c/zona-c-4.jpg',
+            'C-005' => 'images/gallery/zona-c/zona-c-1.jpg',
+            'D-001' => 'images/gallery/zona-d/zona-d-1.jpg',
+            'D-002' => 'images/gallery/zona-d/zona-d-2.jpg',
+            'D-003' => 'images/gallery/zona-d/zona-d-3.jpg',
+            'D-004' => 'images/gallery/zona-d/zona-d-4.jpg',
+            'D-005' => 'images/gallery/zona-d/zona-d-1.jpg',
+            'E-001' => 'images/gallery/zona-e/zona-e-1.jpg',
+            'E-002' => 'images/gallery/zona-e/zona-e-2.jpg',
+            'E-003' => 'images/gallery/zona-a/zona-a-1.jpg',
+            'E-004' => 'images/gallery/zona-a/zona-a-4.jpg',
+            'E-005' => 'images/gallery/zona-c/zona-c-3.jpg',
+        ];
+
+        $areaFallback = [
+            'A' => 'images/gallery/zona-a/zona-a-1.jpg',
+            'B' => 'images/gallery/zona-b/zona-b-1.jpg',
+            'C' => 'images/gallery/zona-c/zona-c-1.jpg',
+            'D' => 'images/gallery/zona-d/zona-d-1.jpg',
+            'E' => 'images/gallery/zona-e/zona-e-1.jpg',
+        ];
+
+        $path = $spotMap[$spotCode] ?? ($areaFallback[$areaCode] ?? 'images/gallery/zona-a/zona-a-1.jpg');
+
+        return asset($path);
+    }
+
+    /**
      * Physical map coordinates for Gunung Lestari Camping Ground (25 spots across Areas A - E).
      *
      * @return array<string, array<string, mixed>>
      */
     private function getDefaultCampingAreasConfig(): array
     {
-        return [
+        $areas = [
             'A' => [
                 'code' => 'A',
                 'name' => 'Area Camping A',
@@ -437,6 +484,14 @@ class HomeController extends Controller
                 ],
             ],
         ];
+
+        foreach ($areas as $areaCode => &$area) {
+            foreach ($area['spots'] as &$spot) {
+                $spot['image'] = $this->resolveSpotPreviewImage($areaCode, $spot['code']);
+            }
+        }
+
+        return $areas;
     }
 
     /**

@@ -38,7 +38,10 @@ class CatalogDataTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->get('/booking')->assertOk();
-        $response->assertSee('images/camping-map.jpg', false);
+        $response->assertSee('images/camping-map.jpg', false)
+            ->assertSee('id="spot-hover-preview"', false)
+            ->assertSee('bindSpotHoverPreview', false)
+            ->assertSee('zona-e-1.jpg', false);
 
         foreach (['A', 'B', 'C', 'D', 'E'] as $area) {
             $response->assertSee("Area Camping {$area}");

@@ -113,8 +113,8 @@
                                     data-map-spot="{{ $spot['code'] }}"
                                     data-area="{{ $areaKey }}"
                                     data-occupied="{{ $isOccupied ? 'true' : 'false' }}"
+                                    aria-label="{{ $spot['code'] }} ({{ $area['name'] }}) - {{ $isOccupied ? 'Terisi' : 'Tersedia - Rp ' . number_format($area['price'], 0, ',', '.') . '/malam' }}"
                                     onclick="handleMapSpotClick('{{ $areaKey }}', '{{ $spot['code'] }}')"
-                                    title="{{ $spot['code'] }} ({{ $area['name'] }}) - {{ $isOccupied ? 'Terisi' : 'Tersedia - Rp ' . number_format($area['price'], 0, ',', '.') . '/malam' }}"
                                     style="left: {{ $spot['x'] }}%; top: {{ $spot['y'] }}%; transform: translate(-50%, -50%);"
                                     class="map-tent-hotspot group absolute z-20 w-[4.6%] h-[7%] min-w-[26px] min-h-[30px] rounded-xl flex items-start justify-end p-0.5 transition-all duration-150 {{ $isOccupied ? 'cursor-not-allowed ring-2 ring-red-500/80 bg-red-500/15' : 'cursor-pointer hover:ring-2 hover:ring-[#4ADE80] hover:bg-[#4ADE80]/20' }}">
                                 <span class="spot-status-dot w-2.5 h-2.5 rounded-full border border-white shadow-xs {{ $isOccupied ? 'bg-red-500' : 'bg-[#22C55E] group-hover:scale-125' }} transition-transform"></span>
@@ -611,6 +611,25 @@
     </div>
 </div>
 
+{{-- Floating single-image tent preview tooltip near cursor --}}
+<div id="spot-hover-preview"
+     role="tooltip"
+     class="hidden fixed z-50 w-60 rounded-xl bg-white border border-gray-200 shadow-2xl overflow-hidden pointer-events-none">
+    <div class="aspect-[16/10] w-full bg-[#0E2B17] overflow-hidden">
+        <img id="spot-preview-img" src="" alt="" width="480" height="300" class="w-full h-full object-cover">
+    </div>
+    <div class="p-2.5 space-y-1">
+        <div class="flex items-center justify-between gap-2">
+            <span id="spot-preview-code" class="text-xs font-extrabold text-[#144525]"></span>
+            <span id="spot-preview-status" class="px-2 py-0.5 rounded-md text-[10px] font-bold"></span>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span id="spot-preview-area" class="text-gray-600 truncate"></span>
+            <span id="spot-preview-price" class="font-bold text-gray-900 shrink-0"></span>
+        </div>
+    </div>
+</div>
+
 <script>
     const CAMPING_AREAS = @json($areas);
     const OCCUPIED_SPOTS = new Set(@json($occupiedSpots));
@@ -668,9 +687,92 @@
             if (!isOccupied) {
                 btn.addEventListener('click', () => selectSpot(areaKey, spot.code));
             }
+            bindSpotHoverPreview(btn, areaKey, spot.code);
 
             grid.appendChild(btn);
         });
+    }
+
+    function positionSpotPreview(clientX, clientY) {
+        const preview = document.getElementById('spot-hover-preview');
+        if (!preview || preview.classList.contains('hidden')) return;
+
+        const offset = 18;
+        const margin = 12;
+        const rect = preview.getBoundingClientRect();
+        const width = rect.width || 240;
+        const height = rect.height || 210;
+
+        let left = clientX + offset;
+        let top = clientY + offset;
+
+        if (left + width + margin > window.innerWidth) {
+            left = clientX - width - offset;
+        }
+        if (top + height + margin > window.innerHeight) {
+            top = clientY - height - offset;
+        }
+
+        left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+        top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+
+        preview.style.left = `${left}px`;
+        preview.style.top = `${top}px`;
+    }
+
+    function showSpotPreview(areaKey, spotCode, clientX, clientY) {
+        const area = CAMPING_AREAS[areaKey];
+        if (!area) return;
+        const spot = (area.spots || []).find(s => s.code === spotCode);
+        if (!spot || !spot.image) return;
+
+        const preview = document.getElementById('spot-hover-preview');
+        const imgEl = document.getElementById('spot-preview-img');
+        const codeEl = document.getElementById('spot-preview-code');
+        const statusEl = document.getElementById('spot-preview-status');
+        const areaEl = document.getElementById('spot-preview-area');
+        const priceEl = document.getElementById('spot-preview-price');
+        if (!preview || !imgEl) return;
+
+        const isOccupied = OCCUPIED_SPOTS.has(spot.code);
+        imgEl.src = spot.image;
+        imgEl.alt = `Foto tenda ${spot.code}`;
+        codeEl.textContent = spot.code;
+        areaEl.textContent = area.name;
+        priceEl.textContent = formatRupiah(spot.price || area.price) + '/malam';
+
+        statusEl.textContent = isOccupied ? 'Terisi' : 'Tersedia';
+        statusEl.className = isOccupied
+            ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700'
+            : 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#ECFDF5] text-[#065F46]';
+
+        preview.classList.remove('hidden');
+        positionSpotPreview(clientX, clientY);
+    }
+
+    function hideSpotPreview() {
+        const preview = document.getElementById('spot-hover-preview');
+        if (preview) preview.classList.add('hidden');
+    }
+
+    function bindSpotHoverPreview(el, areaKey, spotCode) {
+        if (!el || el.dataset.previewBound === '1') return;
+        el.dataset.previewBound = '1';
+
+        el.addEventListener('pointerenter', (e) => {
+            if (e.pointerType === 'touch') return;
+            showSpotPreview(areaKey, spotCode, e.clientX, e.clientY);
+        });
+        el.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch') return;
+            positionSpotPreview(e.clientX, e.clientY);
+        });
+        el.addEventListener('pointerleave', hideSpotPreview);
+        el.addEventListener('focus', () => {
+            const rect = el.getBoundingClientRect();
+            showSpotPreview(areaKey, spotCode, rect.right, rect.top);
+        });
+        el.addEventListener('blur', hideSpotPreview);
     }
 
     function handleSpotSelectChange(spotCode) {
@@ -803,6 +905,11 @@
             recalculateCost();
         }
 
+        document.querySelectorAll('.map-tent-hotspot').forEach((btn) => {
+            bindSpotHoverPreview(btn, btn.getAttribute('data-area'), btn.getAttribute('data-map-spot'));
+        });
+        window.addEventListener('scroll', hideSpotPreview, { passive: true });
+
         // Initialize Equipment Order Card
         const ordPickupEl = document.getElementById('ord_pickup_date');
         const ordReturnEl = document.getElementById('ord_return_date');
@@ -834,6 +941,7 @@
     }
 
     function showEquipmentOrderForm() {
+        hideSpotPreview();
         document.getElementById('left-map-section').classList.add('hidden');
         document.getElementById('reservation-form-card').classList.add('hidden');
         document.getElementById('left-equipment-section').classList.remove('hidden');
