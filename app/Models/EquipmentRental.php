@@ -26,6 +26,12 @@ class EquipmentRental extends Model
         'equipment_subtotal',
         'zone_total',
         'grand_total',
+        'payment_method',
+        'midtrans_order_id',
+        'midtrans_snap_token',
+        'midtrans_transaction_status',
+        'midtrans_payment_type',
+        'paid_at',
         'status',
     ];
 
@@ -33,6 +39,7 @@ class EquipmentRental extends Model
         'items' => 'array',
         'pickup_date' => 'date',
         'return_date' => 'date',
+        'paid_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

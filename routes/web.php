@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\WarehouseController as AdminWarehouseController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\BookingController as StaffBookingController;
 use App\Http\Controllers\Staff\CheckInOutController as StaffCheckInOutController;
@@ -35,6 +36,8 @@ Route::post('/sewa-peralatan', [HomeController::class, 'storeEquipmentRental'])-
 Route::get('/accommodation/{slug}', [HomeController::class, 'show'])->name('guest.accommodation.show');
 Route::get('/about', [HomeController::class, 'about'])->name('guest.about');
 
+Route::post('/midtrans/notification', [MidtransController::class, 'notification'])->name('midtrans.notification');
+
 Route::middleware('auth')->group(function () {
     Route::get('/explore', [HomeController::class, 'explore'])->name('guest.explore');
     Route::get('/booking', [HomeController::class, 'explore'])->name('guest.booking');
@@ -42,6 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/booking-order', [HomeController::class, 'checkoutBookingOrder'])->name('guest.booking.checkout');
     Route::get('/pembayaran', [HomeController::class, 'showPaymentForm'])->name('guest.payment.show');
     Route::post('/pembayaran/proses', [HomeController::class, 'processPayment'])->name('guest.payment.process');
+    Route::post('/pembayaran/midtrans/status', [MidtransController::class, 'syncStatus'])->name('midtrans.status');
     Route::get('/pembayaran/menunggu', [HomeController::class, 'showPaymentWaiting'])->name('guest.payment.waiting');
 });
 

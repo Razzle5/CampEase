@@ -110,83 +110,116 @@
                 </div>
 
                 {{-- Metode Pembayaran Form --}}
-                <form action="{{ route('guest.payment.process') }}" method="POST" class="space-y-4">
+                <form id="payment-form" action="{{ route('guest.payment.process') }}" method="POST" class="space-y-4">
                     @csrf
                     <div class="border border-gray-200 rounded-2xl p-4 space-y-2.5">
-                        <div class="flex items-center gap-2 font-bold text-gray-900 text-sm">
-                            <i class="fa-regular fa-credit-card text-gray-700"></i>
-                            <span>Metode Pembayaran</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 font-bold text-gray-900 text-sm">
+                                <i class="fa-regular fa-credit-card text-gray-700"></i>
+                                <span>Metode Pembayaran</span>
+                            </div>
+                            @if(!empty($midtransEnabled))
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ !empty($midtransIsProduction) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                                    Midtrans {{ !empty($midtransIsProduction) ? 'Snap' : 'Sandbox' }}
+                                </span>
+                            @endif
                         </div>
-                        <p class="text-[11px] text-gray-500">Pilih metode pembayaran yang Anda inginkan</p>
 
-                        <div class="space-y-2 pt-1" id="payment-methods-list">
-                            <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border-2 border-[#2D8A4E] bg-[#F2FBF4] cursor-pointer transition">
-                                <div class="flex items-center gap-3">
-                                    <input type="radio" name="payment_method" value="transfer_bank" checked class="text-[#185225] focus:ring-[#185225]">
-                                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                        <i class="fa-solid fa-building-columns text-sm"></i>
-                                    </div>
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-900 block">Transfer Bank</span>
-                                        <span class="text-[10px] text-gray-500">BCA, BNI, BRI, Mandiri, dll.</span>
-                                    </div>
+                        @if(!empty($midtransEnabled))
+                            <input type="hidden" name="payment_method" value="midtrans_snap">
+                            <p class="text-[11px] text-gray-600">Pilih Virtual Account, QRIS, GoPay/E-Wallet, atau kartu di jendela aman Midtrans setelah menekan tombol bayar.</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] font-semibold text-gray-700">
+                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
+                                    <i class="fa-solid fa-building-columns text-[#185225]"></i>
+                                    <span>Virtual Account</span>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Recommended</span>
-                            </label>
+                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
+                                    <i class="fa-solid fa-qrcode text-[#185225]"></i>
+                                    <span>QRIS</span>
+                                </div>
+                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
+                                    <i class="fa-solid fa-wallet text-[#185225]"></i>
+                                    <span>E-Wallet</span>
+                                </div>
+                                <div class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50">
+                                    <i class="fa-regular fa-credit-card text-[#185225]"></i>
+                                    <span>Kartu</span>
+                                </div>
+                            </div>
+                        @else
+                            <p class="text-[11px] text-gray-500">Pilih metode pembayaran yang Anda inginkan</p>
 
-                            <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                <div class="flex items-center gap-3">
-                                    <input type="radio" name="payment_method" value="e_wallet" class="text-[#185225] focus:ring-[#185225]">
-                                    <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center">
-                                        <i class="fa-solid fa-wallet text-sm"></i>
+                            <div class="space-y-2 pt-1" id="payment-methods-list">
+                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border-2 border-[#2D8A4E] bg-[#F2FBF4] cursor-pointer transition">
+                                    <div class="flex items-center gap-3">
+                                        <input type="radio" name="payment_method" value="transfer_bank" checked class="text-[#185225] focus:ring-[#185225]">
+                                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                            <i class="fa-solid fa-building-columns text-sm"></i>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-900 block">Transfer Bank</span>
+                                            <span class="text-[10px] text-gray-500">BCA, BNI, BRI, Mandiri, dll.</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-900 block">E-Wallet</span>
-                                        <span class="text-[10px] text-gray-500">GoPay, OVO, DANA, ShopeePay</span>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                            </label>
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Recommended</span>
+                                </label>
 
-                            <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                <div class="flex items-center gap-3">
-                                    <input type="radio" name="payment_method" value="virtual_account" class="text-[#185225] focus:ring-[#185225]">
-                                    <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
-                                        <i class="fa-solid fa-money-check text-sm"></i>
+                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
+                                    <div class="flex items-center gap-3">
+                                        <input type="radio" name="payment_method" value="e_wallet" class="text-[#185225] focus:ring-[#185225]">
+                                        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center">
+                                            <i class="fa-solid fa-wallet text-sm"></i>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-900 block">E-Wallet</span>
+                                            <span class="text-[10px] text-gray-500">GoPay, OVO, DANA, ShopeePay</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-900 block">Virtual Account</span>
-                                        <span class="text-[10px] text-gray-500">BCA Virtual Account, BNI VA, dll.</span>
-                                    </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                            </label>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
+                                </label>
 
-                            <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
-                                <div class="flex items-center gap-3">
-                                    <input type="radio" name="payment_method" value="qris" class="text-[#185225] focus:ring-[#185225]">
-                                    <div class="w-8 h-8 rounded-lg bg-gray-100 text-gray-800 flex items-center justify-center">
-                                        <i class="fa-solid fa-qrcode text-sm"></i>
+                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
+                                    <div class="flex items-center gap-3">
+                                        <input type="radio" name="payment_method" value="virtual_account" class="text-[#185225] focus:ring-[#185225]">
+                                        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                                            <i class="fa-solid fa-money-check text-sm"></i>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-900 block">Virtual Account</span>
+                                            <span class="text-[10px] text-gray-500">BCA Virtual Account, BNI VA, dll.</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-900 block">QRIS</span>
-                                        <span class="text-[10px] text-gray-500">Scan QR untuk pembayaran</span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
+                                </label>
+
+                                <label class="pay-method-opt flex items-center justify-between p-3 rounded-xl border border-gray-200 hover:border-gray-300 cursor-pointer transition">
+                                    <div class="flex items-center gap-3">
+                                        <input type="radio" name="payment_method" value="qris" class="text-[#185225] focus:ring-[#185225]">
+                                        <div class="w-8 h-8 rounded-lg bg-gray-100 text-gray-800 flex items-center justify-center">
+                                            <i class="fa-solid fa-qrcode text-sm"></i>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-900 block">QRIS</span>
+                                            <span class="text-[10px] text-gray-500">Scan QR untuk pembayaran</span>
+                                        </div>
                                     </div>
-                                </div>
-                                <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                            </label>
-                        </div>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
+                                </label>
+                            </div>
+                        @endif
                     </div>
+
+                    <div id="payment-error-box" class="hidden bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-[11px] text-red-700 font-medium"></div>
 
                     <div class="bg-[#ECF8EE] border border-[#C6EBD0] rounded-xl px-3.5 py-2.5 text-[11px] text-[#14652A] flex items-center gap-2">
                         <i class="fa-solid fa-circle-info"></i>
-                        <span>Pastikan data pesanan sudah benar sebelum melakukan pembayaran.</span>
+                        <span>Pastikan data pesanan sudah benar. Pesanan otomatis terkonfirmasi setelah pembayaran diterima.</span>
                     </div>
 
-                    <button type="submit"
-                            class="w-full py-3.5 px-4 rounded-xl bg-[#184B20] hover:bg-[#113617] text-white text-sm font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-2">
+                    <button type="submit" id="pay-submit-btn"
+                            class="w-full py-3.5 px-4 rounded-xl bg-[#184B20] hover:bg-[#113617] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-2">
                         <i class="fa-regular fa-credit-card"></i>
-                        <span>Bayar Sekarang &rarr;</span>
+                        <span id="pay-submit-label">Bayar Sekarang &rarr;</span>
                     </button>
 
                     <a href="{{ route('guest.booking') }}"
@@ -198,6 +231,10 @@
         </div>
     </div>
 </div>
+
+@if(!empty($midtransEnabled))
+    <script src="{{ $midtransSnapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
+@endif
 
 <script>
     document.querySelectorAll('.pay-method-opt input[type="radio"]').forEach(radio => {
@@ -211,5 +248,93 @@
             activeLbl.classList.add('border-2', 'border-[#2D8A4E]', 'bg-[#F2FBF4]');
         });
     });
+
+    @if(!empty($midtransEnabled))
+    (function setupMidtransSnap() {
+        const form = document.getElementById('payment-form');
+        const submitBtn = document.getElementById('pay-submit-btn');
+        const submitLabel = document.getElementById('pay-submit-label');
+        const errorBox = document.getElementById('payment-error-box');
+        const statusEndpoint = @json(route('midtrans.status'));
+        const csrfToken = @json(csrf_token());
+
+        function showError(msg) {
+            errorBox.textContent = msg;
+            errorBox.classList.remove('hidden');
+        }
+
+        function setBusy(busy) {
+            submitBtn.disabled = busy;
+            submitLabel.textContent = busy ? 'Menyiapkan pembayaran...' : 'Bayar Sekarang \u2192';
+        }
+
+        async function syncOrderStatus(orderId, fallbackUrl) {
+            try {
+                const res = await fetch(statusEndpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ order_id: orderId }),
+                });
+                const data = await res.json();
+                window.location.href = data.redirect_url || fallbackUrl;
+            } catch (_) {
+                window.location.href = fallbackUrl;
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorBox.classList.add('hidden');
+            setBusy(true);
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ payment_method: 'midtrans_snap' }),
+                });
+
+                const data = await response.json();
+                if (!response.ok || !data.ok) {
+                    if (data.redirect_url) {
+                        window.location.href = data.redirect_url;
+                        return;
+                    }
+                    showError(data.message || 'Gagal memproses pembayaran. Silakan coba lagi.');
+                    setBusy(false);
+                    return;
+                }
+
+                if (typeof window.snap !== 'undefined' && data.snap_token) {
+                    window.snap.pay(data.snap_token, {
+                        onSuccess: () => syncOrderStatus(data.order_id, data.waiting_url),
+                        onPending: () => syncOrderStatus(data.order_id, data.waiting_url),
+                        onError: () => {
+                            window.location.href = data.waiting_url;
+                        },
+                        onClose: () => {
+                            window.location.href = data.waiting_url;
+                        },
+                    });
+                    setBusy(false);
+                    return;
+                }
+
+                window.location.href = data.snap_redirect_url || data.waiting_url;
+            } catch (_) {
+                showError('Koneksi ke server pembayaran terputus. Silakan coba lagi.');
+                setBusy(false);
+            }
+        });
+    })();
+    @endif
 </script>
 @endsection

@@ -59,33 +59,73 @@
                 </div>
 
                 {{-- Payment Account Card --}}
-                <div class="border border-gray-200 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center gap-2.5">
-                        <i class="fa-solid fa-building-columns text-[#184B20] text-base"></i>
-                        <div>
-                            <h3 class="text-xs font-extrabold text-gray-900">{{ $payInfo['title'] }}</h3>
-                            <p class="text-[11px] text-gray-500">{{ $payInfo['hint'] }}</p>
+                @if(!empty($waiting['snap_token']))
+                    <div class="border border-gray-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-shield-halved text-[#184B20] text-base"></i>
+                            <div>
+                                <h3 class="text-xs font-extrabold text-gray-900">Pembayaran Midtrans</h3>
+                                <p class="text-[11px] text-gray-500">Kode Pesanan: <strong>{{ $waiting['midtrans_order_id'] ?? $waiting['booking_code'] }}</strong></p>
+                            </div>
+                        </div>
+
+                        <div id="midtrans-status-feedback" class="hidden rounded-xl px-3 py-2 text-[11px] font-medium"></div>
+
+                        <div class="space-y-2">
+                            <button type="button" id="reopen-snap-btn"
+                                    class="w-full py-3 px-4 rounded-xl bg-[#184B20] hover:bg-[#113617] text-white text-xs font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+                                <i class="fa-regular fa-credit-card"></i>
+                                <span>Lanjutkan Pembayaran Midtrans</span>
+                            </button>
+
+                            <button type="button" id="check-midtrans-status-btn"
+                                    class="w-full py-2.5 px-4 rounded-xl border border-[#184B20] text-[#184B20] hover:bg-[#ECF8EE] text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-rotate"></i>
+                                <span id="check-status-label">Cek Status Pembayaran</span>
+                            </button>
+                        </div>
+
+                        @if(!empty($waiting['snap_redirect_url']))
+                            <a href="{{ $waiting['snap_redirect_url'] }}" target="_blank" rel="noopener noreferrer"
+                               class="block text-center text-[11px] font-semibold text-[#184B20] hover:underline">
+                                Buka halaman pembayaran di tab baru &rarr;
+                            </a>
+                        @endif
+
+                        <div class="bg-[#ECF8EE] border border-[#CDECD3] rounded-xl p-3 text-[11px] text-[#14652A] space-y-1">
+                            <p>&bull; Kode Booking: <strong class="text-[#144525]">{{ $waiting['booking_code'] }}</strong> (Spot {{ $waiting['spot_code'] }})</p>
+                            <p>&bull; Status pesanan akan otomatis menjadi <strong>Confirmed</strong> segera setelah Midtrans mengonfirmasi pembayaran Anda.</p>
                         </div>
                     </div>
-
-                    <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-2">
-                        <div>
-                            <span class="block text-[11px] text-gray-500">{{ $payInfo['provider'] }}</span>
-                            <span id="account-number-text" class="text-sm font-extrabold text-gray-900 tracking-wide">{{ $payInfo['account'] }}</span>
+                @else
+                    <div class="border border-gray-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-building-columns text-[#184B20] text-base"></i>
+                            <div>
+                                <h3 class="text-xs font-extrabold text-gray-900">{{ $payInfo['title'] }}</h3>
+                                <p class="text-[11px] text-gray-500">{{ $payInfo['hint'] }}</p>
+                            </div>
                         </div>
-                        <button type="button" onclick="copyAccountNumber(this)"
-                                class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 transition cursor-pointer flex items-center gap-1.5">
-                            <i class="fa-regular fa-copy"></i>
-                            <span>Salin</span>
-                        </button>
-                    </div>
 
-                    <div class="bg-[#ECF8EE] border border-[#CDECD3] rounded-xl p-3 text-[11px] text-[#14652A] space-y-1">
-                        <p>&bull; Pastikan nominal transfer sesuai dengan total pembayaran.</p>
-                        <p>&bull; Gunakan kode unik: <strong class="font-extrabold text-[#144525]">{{ $waiting['unique_code'] }}</strong> (Kode Booking: <strong>{{ $waiting['booking_code'] }}</strong>)</p>
-                        <p>&bull; Reservasi tempat &amp; sewa peralatan Anda sudah tercatat di menu <strong>Booking Saya</strong>.</p>
+                        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="block text-[11px] text-gray-500">{{ $payInfo['provider'] }}</span>
+                                <span id="account-number-text" class="text-sm font-extrabold text-gray-900 tracking-wide">{{ $payInfo['account'] }}</span>
+                            </div>
+                            <button type="button" onclick="copyAccountNumber(this)"
+                                    class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 transition cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>Salin</span>
+                            </button>
+                        </div>
+
+                        <div class="bg-[#ECF8EE] border border-[#CDECD3] rounded-xl p-3 text-[11px] text-[#14652A] space-y-1">
+                            <p>&bull; Pastikan nominal transfer sesuai dengan total pembayaran.</p>
+                            <p>&bull; Gunakan kode unik: <strong class="font-extrabold text-[#144525]">{{ $waiting['unique_code'] }}</strong> (Kode Booking: <strong>{{ $waiting['booking_code'] }}</strong>)</p>
+                            <p>&bull; Reservasi tempat &amp; sewa peralatan Anda sudah tercatat di menu <strong>Booking Saya</strong>.</p>
+                        </div>
                     </div>
-                </div>
+                @endif
 
                 {{-- Cara Pembayaran 3 Steps --}}
                 <div>
@@ -128,9 +168,15 @@
     </div>
 </div>
 
+@if(!empty($midtransEnabled) && !empty($waiting['snap_token']))
+    <script src="{{ $midtransSnapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
+@endif
+
 <script>
     function copyAccountNumber(btn) {
-        const text = document.getElementById('account-number-text').textContent.trim();
+        const el = document.getElementById('account-number-text');
+        if (!el) return;
+        const text = el.textContent.trim();
         navigator.clipboard?.writeText(text);
         const span = btn.querySelector('span');
         span.textContent = 'Disalin!';
@@ -151,5 +197,70 @@
         }
         tick();
     })();
+
+    @if(!empty($waiting['snap_token']))
+    (function setupMidtransWaiting() {
+        const snapToken = @json($waiting['snap_token']);
+        const redirectFallback = @json($waiting['snap_redirect_url'] ?? '');
+        const orderId = @json($waiting['midtrans_order_id'] ?? $waiting['booking_code']);
+        const statusEndpoint = @json(route('midtrans.status'));
+        const csrfToken = @json(csrf_token());
+
+        const reopenBtn = document.getElementById('reopen-snap-btn');
+        const checkBtn = document.getElementById('check-midtrans-status-btn');
+        const checkLabel = document.getElementById('check-status-label');
+        const feedback = document.getElementById('midtrans-status-feedback');
+
+        function showFeedback(text, tone) {
+            feedback.textContent = text;
+            feedback.className = 'rounded-xl px-3 py-2 text-[11px] font-medium ' +
+                (tone === 'error'
+                    ? 'bg-red-50 border border-red-200 text-red-700'
+                    : 'bg-amber-50 border border-amber-200 text-amber-800');
+        }
+
+        async function checkStatus(redirectOnPending) {
+            checkBtn.disabled = true;
+            checkLabel.textContent = 'Memeriksa...';
+            try {
+                const res = await fetch(statusEndpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ order_id: orderId }),
+                });
+                const data = await res.json();
+                if (data.status === 'Confirmed' || data.status === 'Cancelled' || redirectOnPending) {
+                    window.location.href = data.redirect_url || @json(route('booking.index'));
+                    return;
+                }
+                showFeedback('Pembayaran masih menunggu. Selesaikan pembayaran terlebih dahulu lalu cek kembali.', 'warn');
+            } catch (_) {
+                showFeedback('Gagal memeriksa status pembayaran. Silakan coba lagi.', 'error');
+            } finally {
+                checkBtn.disabled = false;
+                checkLabel.textContent = 'Cek Status Pembayaran';
+            }
+        }
+
+        reopenBtn?.addEventListener('click', () => {
+            if (typeof window.snap !== 'undefined' && snapToken) {
+                window.snap.pay(snapToken, {
+                    onSuccess: () => checkStatus(true),
+                    onPending: () => checkStatus(false),
+                    onError: () => showFeedback('Pembayaran gagal diproses. Silakan coba metode lain.', 'error'),
+                    onClose: () => {},
+                });
+            } else if (redirectFallback) {
+                window.location.href = redirectFallback;
+            }
+        });
+
+        checkBtn?.addEventListener('click', () => checkStatus(false));
+    })();
+    @endif
 </script>
 @endsection

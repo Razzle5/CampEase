@@ -8,10 +8,13 @@ use App\Models\Equipment;
 use App\Models\EquipmentRental;
 use App\Models\Location;
 use App\Models\SpotBooking;
+use App\Services\MidtransService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -736,7 +739,7 @@ class HomeController extends Controller
         return redirect()->route('guest.payment.show');
     }
 
-    public function showPaymentForm(): View|RedirectResponse
+    public function showPaymentForm(MidtransService $midtrans): View|RedirectResponse
     {
         $checkout = session('pending_checkout');
         if (! $checkout) {
@@ -744,31 +747,149 @@ class HomeController extends Controller
                 ->with('info', 'Silakan pilih tempat camping dan peralatan terlebih dahulu.');
         }
 
-        return view('guest.payment', compact('checkout'));
+        $midtransEnabled = $midtrans->isConfigured();
+        $midtransClientKey = $midtrans->clientKey();
+        $midtransSnapJsUrl = $midtrans->snapJsUrl();
+        $midtransIsProduction = $midtrans->isProduction();
+
+        return view('guest.payment', compact(
+            'checkout',
+            'midtransEnabled',
+            'midtransClientKey',
+            'midtransSnapJsUrl',
+            'midtransIsProduction'
+        ));
     }
 
-    public function processPayment(Request $request): RedirectResponse
+    public function processPayment(Request $request, MidtransService $midtrans): JsonResponse|RedirectResponse
     {
         $checkout = session('pending_checkout');
         if (! $checkout) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Sesi pemesanan telah berakhir. Silakan ulangi reservasi.',
+                    'redirect_url' => route('guest.booking'),
+                ], 422);
+            }
+
             return redirect()->route('guest.booking')
                 ->with('error', 'Sesi pemesanan telah berakhir. Silakan ulangi reservasi.');
         }
 
         $validated = $request->validate([
-            'payment_method' => ['required', 'in:transfer_bank,e_wallet,virtual_account,qris'],
+            'payment_method' => ['nullable', 'in:midtrans_snap,transfer_bank,e_wallet,virtual_account,qris'],
         ], [
-            'payment_method.required' => 'Silakan pilih metode pembayaran terlebih dahulu.',
+            'payment_method.in' => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
+
+        $paymentMethod = $midtrans->isConfigured()
+            ? 'midtrans_snap'
+            : ($validated['payment_method'] ?? 'transfer_bank');
 
         $bookingCode = 'CMP-'.strtoupper(Str::random(6));
         $rentalCode = 'RNT-'.strtoupper(Str::random(6));
         $uniqueCode = (string) random_int(10000, 99999);
 
-        // Save both SpotBooking and EquipmentRental ONLY after user confirms payment
+        if ($midtrans->isConfigured()) {
+            $nights = max(1, (int) $checkout['nights']);
+            $guestCount = max(1, (int) $checkout['guest_count']);
+            $itemDetails = [
+                [
+                    'id' => 'SPOT-'.$checkout['spot_code'],
+                    'price' => (int) round((float) $checkout['zone_price_per_night']),
+                    'quantity' => $nights,
+                    'name' => Str::limit("Zona {$checkout['area_name']} ({$checkout['spot_code']})", 50, ''),
+                ],
+                [
+                    'id' => 'GUEST-FEE',
+                    'price' => (int) round((float) $checkout['guest_fee_per_person']),
+                    'quantity' => $guestCount * $nights,
+                    'name' => Str::limit("Biaya pengunjung ({$guestCount} org)", 50, ''),
+                ],
+            ];
+
+            foreach ($checkout['items'] as $idx => $item) {
+                $itemDetails[] = [
+                    'id' => Str::limit('EQ-'.($item['id'] ?? $idx), 50, ''),
+                    'price' => (int) round((float) $item['price']),
+                    'quantity' => max(1, (int) $item['qty']) * $nights,
+                    'name' => Str::limit((string) $item['name'], 50, ''),
+                ];
+            }
+
+            if ((int) round((float) $checkout['delivery_fee']) > 0) {
+                $itemDetails[] = [
+                    'id' => 'DELIVERY-FEE',
+                    'price' => (int) round((float) $checkout['delivery_fee']),
+                    'quantity' => 1,
+                    'name' => 'Biaya Pengantaran ke Area',
+                ];
+            }
+
+            $grossAmount = array_sum(array_map(
+                static fn (array $row): int => $row['price'] * $row['quantity'],
+                $itemDetails
+            ));
+
+            $customerDetails = [
+                'first_name' => Str::limit((string) $checkout['customer_name'], 50, ''),
+                'phone' => (string) $checkout['whatsapp_number'],
+            ];
+
+            $userEmail = Auth::user()?->email;
+            if (is_string($userEmail) && filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+                $customerDetails['email'] = $userEmail;
+            }
+
+            $payload = [
+                'transaction_details' => [
+                    'order_id' => $bookingCode,
+                    'gross_amount' => $grossAmount,
+                ],
+                'item_details' => $itemDetails,
+                'customer_details' => $customerDetails,
+                'callbacks' => [
+                    'finish' => route('booking.index'),
+                ],
+                'expiry' => [
+                    'unit' => 'minutes',
+                    'duration' => 15,
+                ],
+            ];
+
+            try {
+                $snap = $midtrans->createSnapTransaction($payload);
+            } catch (\Throwable $e) {
+                Log::error('Midtrans Snap creation failed', [
+                    'order_id' => $bookingCode,
+                    'error' => $e->getMessage(),
+                ]);
+
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => 'Gagal menghubungkan ke Midtrans: '.$e->getMessage(),
+                    ], 502);
+                }
+
+                return back()->with('error', 'Gagal menghubungkan ke Midtrans: '.$e->getMessage());
+            }
+
+            $orderStatus = 'Pending';
+            $snapToken = $snap['token'];
+            $snapRedirectUrl = $snap['redirect_url'];
+        } else {
+            $orderStatus = 'Confirmed';
+            $snapToken = null;
+            $snapRedirectUrl = null;
+            $grossAmount = (int) round((float) $checkout['grand_total']);
+        }
+
+        // Persist SpotBooking and EquipmentRental with Pending status for Midtrans payments
         try {
             if (Schema::hasTable('spot_bookings')) {
-                SpotBooking::create([
+                $spotData = [
                     'booking_code' => $bookingCode,
                     'user_id' => Auth::id(),
                     'area_code' => $checkout['area_code'],
@@ -782,12 +903,21 @@ class HomeController extends Controller
                     'spot_price_per_night' => $checkout['zone_price_per_night'],
                     'guest_fee_per_person' => $checkout['guest_fee_per_person'],
                     'total_price' => $checkout['zone_total'],
-                    'status' => 'Confirmed',
-                ]);
+                    'status' => $orderStatus,
+                ];
+
+                if (Schema::hasColumn('spot_bookings', 'midtrans_order_id')) {
+                    $spotData['payment_method'] = $paymentMethod;
+                    $spotData['midtrans_order_id'] = $snapToken ? $bookingCode : null;
+                    $spotData['midtrans_snap_token'] = $snapToken;
+                    $spotData['midtrans_transaction_status'] = $snapToken ? 'pending' : null;
+                }
+
+                SpotBooking::create($spotData);
             }
 
             if (Schema::hasTable('equipment_rentals')) {
-                EquipmentRental::create([
+                $rentalData = [
                     'rental_code' => $rentalCode,
                     'user_id' => Auth::id(),
                     'zone_code' => $checkout['spot_code'],
@@ -804,40 +934,78 @@ class HomeController extends Controller
                     'items' => $checkout['items'],
                     'equipment_subtotal' => $checkout['equipment_subtotal'],
                     'zone_total' => $checkout['zone_total'],
-                    'grand_total' => $checkout['grand_total'],
-                    'status' => 'Confirmed',
-                ]);
+                    'grand_total' => $grossAmount,
+                    'status' => $orderStatus,
+                ];
+
+                if (Schema::hasColumn('equipment_rentals', 'midtrans_order_id')) {
+                    $rentalData['payment_method'] = $paymentMethod;
+                    $rentalData['midtrans_order_id'] = $snapToken ? $bookingCode : null;
+                    $rentalData['midtrans_snap_token'] = $snapToken;
+                    $rentalData['midtrans_transaction_status'] = $snapToken ? 'pending' : null;
+                }
+
+                EquipmentRental::create($rentalData);
             }
         } catch (\Throwable $e) {
-            // Gracefully continue if DB is offline
+            Log::error('Failed saving booking/rental during checkout', [
+                'order_id' => $bookingCode,
+                'error' => $e->getMessage(),
+            ]);
         }
 
         session([
             'payment_waiting' => [
                 'booking_code' => $bookingCode,
                 'rental_code' => $rentalCode,
-                'payment_method' => $validated['payment_method'],
+                'payment_method' => $paymentMethod,
                 'unique_code' => $uniqueCode,
-                'grand_total' => $checkout['grand_total'],
+                'grand_total' => $grossAmount,
                 'spot_code' => $checkout['spot_code'],
                 'customer_name' => $checkout['customer_name'],
                 'expires_at' => now()->addMinutes(15)->timestamp,
+                'midtrans_order_id' => $snapToken ? $bookingCode : null,
+                'snap_token' => $snapToken,
+                'snap_redirect_url' => $snapRedirectUrl,
             ],
         ]);
 
         session()->forget(['pending_spot_draft', 'pending_checkout']);
 
+        if ($request->expectsJson() && $snapToken) {
+            return response()->json([
+                'ok' => true,
+                'order_id' => $bookingCode,
+                'snap_token' => $snapToken,
+                'snap_redirect_url' => $snapRedirectUrl,
+                'waiting_url' => route('guest.payment.waiting'),
+            ]);
+        }
+
+        if ($snapRedirectUrl) {
+            return redirect()->away($snapRedirectUrl);
+        }
+
         return redirect()->route('guest.payment.waiting');
     }
 
-    public function showPaymentWaiting(): View|RedirectResponse
+    public function showPaymentWaiting(MidtransService $midtrans): View|RedirectResponse
     {
         $waiting = session('payment_waiting');
         if (! $waiting) {
             return redirect()->route('booking.index');
         }
 
-        return view('guest.payment-waiting', compact('waiting'));
+        $midtransEnabled = $midtrans->isConfigured();
+        $midtransClientKey = $midtrans->clientKey();
+        $midtransSnapJsUrl = $midtrans->snapJsUrl();
+
+        return view('guest.payment-waiting', compact(
+            'waiting',
+            'midtransEnabled',
+            'midtransClientKey',
+            'midtransSnapJsUrl'
+        ));
     }
 
     public function show(string $slug): View

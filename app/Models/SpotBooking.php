@@ -24,6 +24,12 @@ class SpotBooking extends Model
         'spot_price_per_night',
         'guest_fee_per_person',
         'total_price',
+        'payment_method',
+        'midtrans_order_id',
+        'midtrans_snap_token',
+        'midtrans_transaction_status',
+        'midtrans_payment_type',
+        'paid_at',
         'status',
     ];
 
@@ -35,6 +41,7 @@ class SpotBooking extends Model
         'spot_price_per_night' => 'decimal:2',
         'guest_fee_per_person' => 'decimal:2',
         'total_price' => 'decimal:2',
+        'paid_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
