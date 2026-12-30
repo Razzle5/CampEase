@@ -32,6 +32,10 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+.bg-forest-gradient {
+    background: linear-gradient(135deg, #163A2B 0%, #234B36 100%);
+}
+
 /* Custom scrollbar for modern feel */
 ::-webkit-scrollbar {
     width: 8px;

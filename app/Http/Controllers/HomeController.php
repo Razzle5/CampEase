@@ -498,40 +498,164 @@ class HomeController extends Controller
     }
 
     /**
-     * Collect currently occupied or maintenance spot codes from DB.
+     * Collect active spot schedules (maintenance, occupied-without-booking today, and future booking intervals).
      *
-     * @return array<int, string>
+     * @return array{maintenance: array<int, string>, occupied_today: array<int, string>, bookings: array<string, array<int, array{check_in: string, check_out: string}>>}
      */
-    private function getOccupiedSpotCodes(): array
+    private function getSpotSchedules(): array
     {
-        $occupied = [];
+        $maintenance = [];
+        $occupiedRaw = [];
+        $bookingsByCode = [];
+        $todayStr = Carbon::today()->toDateString();
+        $tomorrowStr = Carbon::tomorrow()->toDateString();
 
         try {
             if (Schema::hasTable('camping_spots')) {
-                $occupied = CampingSpot::whereIn('status', ['occupied', 'maintenance'])
+                $maintenance = CampingSpot::where('status', 'maintenance')
                     ->pluck('code')
+                    ->map(fn ($code) => strtoupper(trim((string) $code)))
+                    ->all();
+
+                $occupiedRaw = CampingSpot::where('status', 'occupied')
+                    ->pluck('code')
+                    ->map(fn ($code) => strtoupper(trim((string) $code)))
                     ->all();
             }
 
             if (Schema::hasTable('spot_bookings')) {
-                $booked = SpotBooking::whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out', 'Completed', 'Selesai'])
-                    ->whereDate('check_out', '>=', Carbon::today())
-                    ->pluck('spot_code')
-                    ->all();
+                $activeBookings = SpotBooking::whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out', 'Completed', 'Selesai'])
+                    ->whereDate('check_out', '>', Carbon::today())
+                    ->orderBy('check_in')
+                    ->get(['spot_code', 'check_in', 'check_out']);
 
-                $occupied = array_values(array_unique(array_merge($occupied, $booked)));
+                foreach ($activeBookings as $booking) {
+                    $code = strtoupper(trim((string) $booking->spot_code));
+                    if ($code === '' || ! $booking->check_in || ! $booking->check_out) {
+                        continue;
+                    }
+                    $bookingsByCode[$code][] = [
+                        'check_in' => $booking->check_in->toDateString(),
+                        'check_out' => $booking->check_out->toDateString(),
+                    ];
+                }
             }
         } catch (\Throwable $e) {
-            return [];
+            return [
+                'maintenance' => [],
+                'occupied_today' => [],
+                'bookings' => [],
+            ];
         }
 
-        return $occupied;
+        // Only treat CampingSpot.status='occupied' as blocking today when no explicit booking record already covers today.
+        $occupiedTodayOnly = [];
+        foreach ($occupiedRaw as $code) {
+            $coveredByBooking = false;
+            foreach ($bookingsByCode[$code] ?? [] as $interval) {
+                if ($interval['check_in'] < $tomorrowStr && $interval['check_out'] > $todayStr) {
+                    $coveredByBooking = true;
+                    break;
+                }
+            }
+            if (! $coveredByBooking) {
+                $occupiedTodayOnly[] = $code;
+            }
+        }
+
+        return [
+            'maintenance' => array_values(array_unique($maintenance)),
+            'occupied_today' => array_values(array_unique($occupiedTodayOnly)),
+            'bookings' => $bookingsByCode,
+        ];
+    }
+
+    /**
+     * Collect spot codes unavailable for the requested half-open stay interval [checkIn, checkOut).
+     * Defaults to tonight [today, tomorrow) so future bookings do not block unrelated dates.
+     *
+     * @return array<int, string>
+     */
+    private function getOccupiedSpotCodes(?string $checkIn = null, ?string $checkOut = null): array
+    {
+        $schedules = $this->getSpotSchedules();
+        $today = Carbon::today();
+        $tomorrow = Carbon::tomorrow();
+
+        try {
+            $start = $checkIn ? Carbon::parse($checkIn)->startOfDay() : $today->copy();
+            $end = $checkOut ? Carbon::parse($checkOut)->startOfDay() : $start->copy()->addDay();
+            if ($end->lte($start)) {
+                $end = $start->copy()->addDay();
+            }
+        } catch (\Throwable $e) {
+            $start = $today->copy();
+            $end = $tomorrow->copy();
+        }
+
+        $startStr = $start->toDateString();
+        $endStr = $end->toDateString();
+        $todayStr = $today->toDateString();
+        $tomorrowStr = $tomorrow->toDateString();
+
+        $blocked = $schedules['maintenance'];
+
+        if ($startStr < $tomorrowStr && $endStr > $todayStr) {
+            $blocked = array_merge($blocked, $schedules['occupied_today']);
+        }
+
+        foreach ($schedules['bookings'] as $spotCode => $intervals) {
+            foreach ($intervals as $interval) {
+                if ($interval['check_in'] < $endStr && $interval['check_out'] > $startStr) {
+                    $blocked[] = $spotCode;
+                    break;
+                }
+            }
+        }
+
+        return array_values(array_unique($blocked));
+    }
+
+    private function spotConflictMessage(string $spotCode, string $checkIn, string $checkOut): ?string
+    {
+        $spotCode = strtoupper(trim($spotCode));
+        $schedules = $this->getSpotSchedules();
+
+        if (in_array($spotCode, $schedules['maintenance'], true)) {
+            return "Maaf, tempat camping {$spotCode} sedang dalam perawatan. Silakan pilih spot lain yang tersedia.";
+        }
+
+        $startStr = Carbon::parse($checkIn)->toDateString();
+        $endStr = Carbon::parse($checkOut)->toDateString();
+        $todayStr = Carbon::today()->toDateString();
+        $tomorrowStr = Carbon::tomorrow()->toDateString();
+
+        if ($startStr < $tomorrowStr && $endStr > $todayStr && in_array($spotCode, $schedules['occupied_today'], true)) {
+            return "Maaf, tempat camping {$spotCode} sedang terisi hari ini. Silakan pilih tanggal check-in lain atau spot berbeda.";
+        }
+
+        foreach ($schedules['bookings'][$spotCode] ?? [] as $interval) {
+            if ($interval['check_in'] < $endStr && $interval['check_out'] > $startStr) {
+                $from = Carbon::parse($interval['check_in'])->format('d M Y');
+                $to = Carbon::parse($interval['check_out'])->format('d M Y');
+
+                return "Maaf, tempat camping {$spotCode} sudah dibooking pada {$from} s/d {$to}. Silakan pilih tanggal atau spot lain.";
+            }
+        }
+
+        return null;
     }
 
     public function explore(Request $request): View
     {
         $areas = $this->getCampingAreasConfig();
-        $occupiedSpots = $this->getOccupiedSpotCodes();
+        $spotSchedules = $this->getSpotSchedules();
+        $initialCheckIn = $request->old('check_in');
+        $initialCheckOut = $request->old('check_out');
+        $occupiedSpots = $this->getOccupiedSpotCodes(
+            is_string($initialCheckIn) && $initialCheckIn !== '' ? $initialCheckIn : null,
+            is_string($initialCheckOut) && $initialCheckOut !== '' ? $initialCheckOut : null
+        );
         $guestFeePerPerson = 20000;
         $defaultArea = array_key_first($areas);
         $equipments = $this->getEquipmentCatalog();
@@ -540,6 +664,7 @@ class HomeController extends Controller
         return view('guest.explore', compact(
             'areas',
             'occupiedSpots',
+            'spotSchedules',
             'guestFeePerPerson',
             'defaultArea',
             'equipments',
@@ -587,9 +712,9 @@ class HomeController extends Controller
             return back()->withInput()->with('error', 'Kode tempat camping tidak valid.');
         }
 
-        $occupiedSpots = $this->getOccupiedSpotCodes();
-        if (in_array($spotCode, $occupiedSpots, true)) {
-            return back()->withInput()->with('error', "Maaf, tempat camping {$spotCode} sudah terisi. Silakan pilih spot lain yang tersedia.");
+        $conflictMessage = $this->spotConflictMessage($spotCode, $validated['check_in'], $validated['check_out']);
+        if ($conflictMessage !== null) {
+            return back()->withInput()->with('error', $conflictMessage);
         }
 
         $spotInfo = $allSpots->get($spotCode);
@@ -692,6 +817,11 @@ class HomeController extends Controller
         $nights = max(1, $pickup->diffInDays($return));
 
         $spotCode = strtoupper(trim($validated['zone_code']));
+        $conflictMessage = $this->spotConflictMessage($spotCode, $validated['pickup_date'], $validated['return_date']);
+        if ($conflictMessage !== null) {
+            return back()->withInput()->with('error', $conflictMessage);
+        }
+
         $areaCode = substr($spotCode, 0, 1);
         $areas = $this->getCampingAreasConfig();
         $areaName = $areas[$areaCode]['name'] ?? ('Camping '.$areaCode);
@@ -794,6 +924,23 @@ class HomeController extends Controller
         $selectedKey = (string) ($validated['payment_method'] ?? ($midtrans->isConfigured() ? 'other_qris' : 'transfer_bank'));
         $selectedMethod = $midtrans->findPaymentMethod($selectedKey);
         $paymentMethod = $selectedMethod ? $selectedKey : ($midtrans->isConfigured() ? 'midtrans_snap' : $selectedKey);
+
+        $conflictMessage = $this->spotConflictMessage(
+            (string) $checkout['spot_code'],
+            (string) $checkout['pickup_date_raw'],
+            (string) $checkout['return_date_raw']
+        );
+        if ($conflictMessage !== null) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => $conflictMessage,
+                    'redirect_url' => route('guest.booking'),
+                ], 422);
+            }
+
+            return redirect()->route('guest.booking')->with('error', $conflictMessage);
+        }
 
         $bookingCode = 'CMP-'.strtoupper(Str::random(6));
         $rentalCode = 'RNT-'.strtoupper(Str::random(6));

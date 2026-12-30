@@ -20,42 +20,6 @@
     <!-- Tailwind CSS / Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <!-- Tailwind 3/4 CDN Fallback to guarantee instant styling everywhere -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        forest: {
-                            DEFAULT: '#234B36',
-                            dark: '#163A2B',
-                            light: '#2E6347',
-                            subtle: '#EBF3EE'
-                        },
-                        cream: '#F5F2E9',
-                        beige: '#D9C9A7',
-                        dark: '#202820'
-                    },
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #F8FAF7;
-            color: #202820;
-        }
-        .bg-forest-gradient {
-            background: linear-gradient(135deg, #163A2B 0%, #234B36 100%);
-        }
-    </style>
-
     @stack('styles')
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-[#234B36] selection:text-white">

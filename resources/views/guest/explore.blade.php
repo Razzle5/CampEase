@@ -141,7 +141,7 @@
                     </div>
                     <p class="text-[11px] text-emerald-200/80">
                         <i class="fa-solid fa-hand-pointer mr-1 text-[#4ADE80]"></i>
-                        Klik area atau langsung klik gambar tenda pada peta untuk memilih kode tempat.
+                        Status peta &amp; kalender mengikuti rentang tanggal yang dipilih.
                     </p>
                 </div>
 
@@ -775,11 +775,128 @@
 
 <script>
     const CAMPING_AREAS = @json($areas);
+    const SPOT_SCHEDULES = @json($spotSchedules);
     const OCCUPIED_SPOTS = new Set(@json($occupiedSpots));
     const GUEST_FEE_PER_PERSON = {{ $guestFeePerPerson }};
 
     let activeArea = @json($defaultArea);
     let selectedSpotCode = @json(old('spot_code', ''));
+
+    function addDaysIso(iso, days) {
+        const dt = parseIsoDate(iso);
+        if (!dt) return iso;
+        dt.setDate(dt.getDate() + days);
+        return toIsoDate(dt);
+    }
+
+    function rangesOverlap(startA, endA, startB, endB) {
+        return startA < endB && endA > startB;
+    }
+
+    function isDateBookedForSpot(spotCode, iso) {
+        if (!spotCode) return false;
+        const intervals = (SPOT_SCHEDULES.bookings && SPOT_SCHEDULES.bookings[spotCode]) || [];
+        return intervals.some((interval) => iso >= interval.check_in && iso < interval.check_out);
+    }
+
+    function isSpotMaintenance(spotCode) {
+        return (SPOT_SCHEDULES.maintenance || []).includes(spotCode);
+    }
+
+    function getOccupiedReasonForRange(spotCode, checkInIso, checkOutIso) {
+        if (isSpotMaintenance(spotCode)) return 'Perawatan';
+        const todayIso = toIsoDate(todayLocal);
+        const tomorrowIso = addDaysIso(todayIso, 1);
+        const start = checkInIso || todayIso;
+        const end = (checkInIso && checkOutIso && checkOutIso > checkInIso) ? checkOutIso : addDaysIso(start, 1);
+
+        if (rangesOverlap(start, end, todayIso, tomorrowIso) && (SPOT_SCHEDULES.occupied_today || []).includes(spotCode)) {
+            return 'Terisi';
+        }
+        const intervals = (SPOT_SCHEDULES.bookings && SPOT_SCHEDULES.bookings[spotCode]) || [];
+        if (intervals.some((interval) => rangesOverlap(start, end, interval.check_in, interval.check_out))) {
+            return checkInIso ? 'Terisi di tanggal ini' : 'Terisi';
+        }
+        return null;
+    }
+
+    function rangeHasBookingConflict(spotCode, startIso, endIso) {
+        if (!spotCode || !startIso || !endIso || endIso <= startIso) return false;
+        return getOccupiedReasonForRange(spotCode, startIso, endIso) !== null;
+    }
+
+    function refreshSpotAvailabilityUI() {
+        const checkInIso = document.getElementById('check-in-input')?.value || '';
+        const checkOutIso = document.getElementById('check-out-input')?.value || '';
+
+        OCCUPIED_SPOTS.clear();
+        Object.keys(CAMPING_AREAS).forEach((areaKey) => {
+            (CAMPING_AREAS[areaKey].spots || []).forEach((spot) => {
+                if (getOccupiedReasonForRange(spot.code, checkInIso, checkOutIso) !== null) {
+                    OCCUPIED_SPOTS.add(spot.code);
+                }
+            });
+        });
+
+        // If selected spot conflicts with the newly chosen range, clear it with feedback.
+        if (selectedSpotCode && OCCUPIED_SPOTS.has(selectedSpotCode)) {
+            const conflictingSpot = selectedSpotCode;
+            selectedSpotCode = '';
+            const hiddenInput = document.getElementById('spot-code-input');
+            const displayInput = document.getElementById('selected-spot-display');
+            const quickSelect = document.getElementById('spot-quick-select');
+            const areaPill = document.getElementById('selected-area-pill');
+            const dateErr = document.getElementById('date-range-error');
+            if (hiddenInput) hiddenInput.value = '';
+            if (displayInput) displayInput.value = '';
+            if (quickSelect) quickSelect.value = '';
+            if (areaPill) areaPill.classList.add('hidden');
+            if (dateErr) {
+                dateErr.textContent = `Tenda ${conflictingSpot} sudah terisi pada tanggal yang dipilih. Silakan pilih tanggal atau tenda lain.`;
+                dateErr.classList.remove('hidden');
+            }
+        }
+
+        // Update map hotspots.
+        document.querySelectorAll('.map-tent-hotspot').forEach((el) => {
+            const code = el.getAttribute('data-map-spot');
+            const areaKey = el.getAttribute('data-area');
+            const area = CAMPING_AREAS[areaKey];
+            const isOccupied = OCCUPIED_SPOTS.has(code);
+            const isSelected = selectedSpotCode === code;
+            const dot = el.querySelector('.spot-status-dot');
+
+            el.setAttribute('data-occupied', isOccupied ? 'true' : 'false');
+            if (area) {
+                const statusLabel = isOccupied ? (getOccupiedReasonForRange(code, checkInIso, checkOutIso) || 'Terisi') : `Tersedia - Rp ${Number(area.price).toLocaleString('id-ID')}/malam`;
+                el.setAttribute('aria-label', `${code} (${area.name}) - ${statusLabel}`);
+            }
+
+            if (isOccupied) {
+                el.className = 'map-tent-hotspot group absolute z-20 w-[4.6%] h-[7%] min-w-[26px] min-h-[30px] rounded-xl flex items-start justify-end p-0.5 transition-all duration-150 cursor-not-allowed ring-2 ring-red-500/80 bg-red-500/15';
+                if (dot) dot.className = 'spot-status-dot w-2.5 h-2.5 rounded-full border border-white shadow-xs bg-red-500 transition-transform';
+            } else if (isSelected) {
+                el.className = 'map-tent-hotspot group absolute z-30 w-[4.6%] h-[7%] min-w-[26px] min-h-[30px] rounded-xl flex items-start justify-end p-0.5 transition-all duration-150 cursor-pointer ring-3 ring-[#FACC15] bg-[#FACC15]/30 shadow-lg scale-110';
+                if (dot) dot.className = 'spot-status-dot w-2.5 h-2.5 rounded-full border border-[#0A1F12] bg-[#FACC15] shadow-xs';
+            } else {
+                el.className = 'map-tent-hotspot group absolute z-20 w-[4.6%] h-[7%] min-w-[26px] min-h-[30px] rounded-xl flex items-start justify-end p-0.5 transition-all duration-150 cursor-pointer hover:ring-2 hover:ring-[#4ADE80] hover:bg-[#4ADE80]/20';
+                if (dot) dot.className = 'spot-status-dot w-2.5 h-2.5 rounded-full border border-white bg-[#22C55E] group-hover:scale-125 transition-transform shadow-xs';
+            }
+        });
+
+        // Update quick select dropdown options.
+        const quickSelect = document.getElementById('spot-quick-select');
+        if (quickSelect) {
+            Array.from(quickSelect.options).forEach((opt) => {
+                if (!opt.value) return;
+                const reason = getOccupiedReasonForRange(opt.value, checkInIso, checkOutIso);
+                opt.disabled = reason !== null;
+                opt.textContent = reason ? `${opt.value} (${reason})` : opt.value;
+            });
+        }
+
+        selectCampingArea(activeArea);
+    }
 
     function formatRupiah(amount) {
         return 'Rp ' + Math.round(amount).toLocaleString('id-ID');
@@ -979,6 +1096,7 @@
             areaPill.classList.remove('hidden');
         }
 
+        renderCalendarMonths();
         recalculateCost();
     }
 
@@ -1119,6 +1237,9 @@
             const cellDate = new Date(year, monthIdx, day);
             const iso = toIsoDate(cellDate);
             const isPast = iso < todayIso;
+            const isBookedNight = selectedSpotCode ? isDateBookedForSpot(selectedSpotCode, iso) : false;
+            const isCheckoutOnlyBoundary = isBookedNight && checkInIso && !checkOutIso && iso > checkInIso && !rangeHasBookingConflict(selectedSpotCode, checkInIso, iso);
+            const isDisabled = isPast || (isBookedNight && !isCheckoutOnlyBoundary);
             const isSunday = cellDate.getDay() === 0;
             const isStart = iso === checkInIso;
             const isEnd = iso === checkOutIso;
@@ -1129,6 +1250,8 @@
             let btnClasses = 'w-full h-9 text-xs font-semibold flex items-center justify-center transition ';
             if (isPast) {
                 btnClasses += 'text-gray-300 cursor-not-allowed';
+            } else if (isBookedNight && !isCheckoutOnlyBoundary) {
+                btnClasses += 'bg-rose-50 text-rose-400 line-through cursor-not-allowed rounded-full';
             } else if (isStart || isEnd) {
                 btnClasses += 'bg-[#144525] text-white font-bold rounded-full cursor-pointer shadow-xs';
             } else if (isHoverEnd) {
@@ -1140,13 +1263,15 @@
             }
 
             const todayRing = isToday && !isStart && !isEnd ? ' underline decoration-[#144525] decoration-2 underline-offset-4' : '';
+            const dayTitle = isBookedNight && !isCheckoutOnlyBoundary ? 'Sudah dibooking' : formatShortId(iso, true);
 
             cells += `
                 <button type="button"
-                        ${isPast ? 'disabled' : ''}
+                        ${isDisabled ? 'disabled' : ''}
                         onclick="handleCalendarDayClick('${iso}')"
                         onmouseenter="handleCalendarDayHover('${iso}')"
-                        aria-label="${formatShortId(iso, true)}"
+                        title="${dayTitle}"
+                        aria-label="${dayTitle}"
                         class="${btnClasses}${todayRing}">
                     ${day}
                 </button>
@@ -1181,14 +1306,29 @@
         if (dateErr) dateErr.classList.add('hidden');
 
         if (!inEl.value || (inEl.value && outEl.value) || iso <= inEl.value) {
+            if (selectedSpotCode && isDateBookedForSpot(selectedSpotCode, iso)) {
+                if (dateErr) {
+                    dateErr.textContent = `Tanggal tersebut sudah dibooking untuk tenda ${selectedSpotCode}.`;
+                    dateErr.classList.remove('hidden');
+                }
+                return;
+            }
             inEl.value = iso;
             outEl.value = '';
             rangeHoverIso = '';
         } else {
+            if (selectedSpotCode && rangeHasBookingConflict(selectedSpotCode, inEl.value, iso)) {
+                if (dateErr) {
+                    dateErr.textContent = `Rentang tanggal melewati jadwal yang sudah dibooking untuk tenda ${selectedSpotCode}.`;
+                    dateErr.classList.remove('hidden');
+                }
+                return;
+            }
             outEl.value = iso;
             rangeHoverIso = '';
         }
 
+        refreshSpotAvailabilityUI();
         syncDateRangeDisplay();
         renderCalendarMonths();
         recalculateCost();
@@ -1207,6 +1347,9 @@
         document.getElementById('check-in-input').value = '';
         document.getElementById('check-out-input').value = '';
         rangeHoverIso = '';
+        const dateErr = document.getElementById('date-range-error');
+        if (dateErr) dateErr.classList.add('hidden');
+        refreshSpotAvailabilityUI();
         syncDateRangeDisplay();
         renderCalendarMonths();
         recalculateCost();
@@ -1343,6 +1486,7 @@
 
         syncDateRangeDisplay();
         syncGuestInputsAndUI();
+        refreshSpotAvailabilityUI();
 
         // Restore old selection if validation failed
         if (selectedSpotCode && !OCCUPIED_SPOTS.has(selectedSpotCode)) {

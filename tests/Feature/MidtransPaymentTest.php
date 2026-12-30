@@ -392,6 +392,7 @@ class MidtransPaymentTest extends TestCase
             ->postJson(route('guest.payment.process'), ['payment_method' => 'bca_va'])
             ->assertOk();
 
+        $checkoutSession['spot_code'] = 'A-004';
         $this->actingAs($user)
             ->withSession(['pending_checkout' => $checkoutSession])
             ->postJson(route('guest.payment.process'), ['payment_method' => 'google_pay'])

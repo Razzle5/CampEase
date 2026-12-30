@@ -92,6 +92,16 @@ class PlotController extends Controller
 
         $checkIn = Carbon::parse($validated['check_in']);
         $checkOut = Carbon::parse($validated['check_out']);
+        $hasConflict = SpotBooking::where('spot_code', $spot->code)
+            ->whereNotIn('status', ['Cancelled', 'Rejected', 'Checked Out', 'Completed', 'Selesai'])
+            ->whereDate('check_in', '<', $checkOut->toDateString())
+            ->whereDate('check_out', '>', $checkIn->toDateString())
+            ->exists();
+
+        if ($hasConflict) {
+            return back()->withInput()->with('error', "Kavling {$spot->code} sudah memiliki jadwal booking yang bentrok pada {$checkIn->format('d M Y')} s/d {$checkOut->format('d M Y')}.");
+        }
+
         $nights = max(1, $checkIn->diffInDays($checkOut));
 
         $spotPrice = (float) $spot->price_per_night;
