@@ -736,7 +736,7 @@
                             {{-- Submit Button --}}
                             <button type="submit"
                                     class="w-full py-3 rounded-xl bg-[#144525] hover:bg-[#0D331A] text-white font-bold text-sm shadow-md transition cursor-pointer">
-                                Konfirmasi Sewa Sekarang
+                                Lanjut ke Pembayaran
                             </button>
 
                             <button type="button" onclick="showReservationForm()"
@@ -1370,10 +1370,10 @@
         if (ordReturnEl) ordReturnEl.addEventListener('change', recalculateOrderCard);
         if (ordMethodEl) ordMethodEl.addEventListener('change', recalculateOrderCard);
         if (ordFormEl) {
-            ordFormEl.addEventListener('submit', (e) => {
-                if (ordCart.length === 0) {
-                    e.preventDefault();
-                    alert('Silakan pilih minimal 1 peralatan camping terlebih dahulu.');
+            ordFormEl.addEventListener('submit', () => {
+                const jsonInput = document.getElementById('ord-items-json');
+                if (jsonInput && !jsonInput.value) {
+                    jsonInput.value = '[]';
                 }
             });
         }
@@ -1444,7 +1444,7 @@
         if (!listEl) return;
 
         if (ordCart.length === 0) {
-            listEl.innerHTML = `<div class="p-3 rounded-xl border border-dashed border-gray-200 text-center text-xs text-gray-400">Belum ada alat dipilih. Gunakan menu "+ Tambah Alat" di atas.</div>`;
+            listEl.innerHTML = `<div class="p-3 rounded-xl border border-dashed border-gray-200 text-center text-xs text-gray-500">Belum ada alat dipilih (opsional). Anda tetap bisa lanjut ke pembayaran tempat camping.</div>`;
             jsonInput.value = '[]';
             return;
         }
@@ -1540,7 +1540,7 @@
 
         const dailyEqSum = ordCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
         const equipmentSubtotal = dailyEqSum * nights;
-        const deliveryFee = methodEl.value === 'delivery' ? 25000 : 0;
+        const deliveryFee = (ordCart.length > 0 && methodEl.value === 'delivery') ? 25000 : 0;
         const grandTotal = zoneCombined + equipmentSubtotal + deliveryFee;
 
         document.getElementById('ord-summary-zone-label').textContent = `[${zoneCode}] X ${nights}`;
@@ -1550,10 +1550,14 @@
         document.getElementById('ord-summary-nights-label').textContent = `(${nights} malam)`;
         document.getElementById('ord-summary-zone-total').textContent = formatRupiahCompact(zoneCombined);
 
-        const eqNames = ordCart.length > 0 ? ordCart.map(i => i.qty > 1 ? `${i.name} (${i.qty})` : i.name).join(', ') : 'Belum ada alat';
-        document.getElementById('ord-summary-equipment-desc').textContent = `${eqNames} X ${nights} malam`;
+        const eqNames = ordCart.length > 0
+            ? `${ordCart.map(i => i.qty > 1 ? `${i.name} (${i.qty})` : i.name).join(', ')} X ${nights} malam`
+            : 'Tanpa sewa alat';
+        document.getElementById('ord-summary-equipment-desc').textContent = eqNames;
         document.getElementById('ord-summary-equipment-subtotal').textContent = formatRupiahCompact(equipmentSubtotal);
-        document.getElementById('ord-summary-delivery-desc').textContent = methodEl.value === 'delivery' ? 'Antar ke Area Camping' : 'Ambil di Basecamp';
+        document.getElementById('ord-summary-delivery-desc').textContent = ordCart.length === 0
+            ? 'Tidak ada alat'
+            : (methodEl.value === 'delivery' ? 'Antar ke Area Camping' : 'Ambil di Basecamp');
         document.getElementById('ord-summary-delivery-fee').textContent = deliveryFee > 0 ? formatRupiahCompact(deliveryFee) : 'Gratis';
         document.getElementById('ord-summary-grand-total').textContent = formatRupiahCompact(grandTotal);
     }

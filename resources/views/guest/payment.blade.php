@@ -76,25 +76,31 @@
                             <span class="text-[#185225]"><i class="fa-solid fa-toolbox"></i></span>
                             <span>Penyewaan Peralatan</span>
                         </div>
-                        <div class="pl-6 space-y-1 text-[11px]">
-                            @foreach($checkout['items'] as $item)
+                        @if(count($checkout['items']) > 0)
+                            <div class="pl-6 space-y-1 text-[11px]">
+                                @foreach($checkout['items'] as $item)
+                                    <div class="grid grid-cols-12 items-center gap-1">
+                                        <span class="col-span-5 text-gray-600">{{ $item['name'] }}</span>
+                                        <span class="col-span-4 text-gray-500">Rp{{ number_format($item['price'], 0, ',', '.') }} &times; {{ $item['qty'] }} &times; {{ $checkout['nights'] }} malam</span>
+                                        <span class="col-span-3 text-right font-bold text-gray-900">Rp{{ number_format($item['price'] * $item['qty'] * $checkout['nights'], 0, ',', '.') }}</span>
+                                    </div>
+                                @endforeach
                                 <div class="grid grid-cols-12 items-center gap-1">
-                                    <span class="col-span-5 text-gray-600">{{ $item['name'] }}</span>
-                                    <span class="col-span-4 text-gray-500">Rp{{ number_format($item['price'], 0, ',', '.') }} &times; {{ $item['qty'] }} &times; {{ $checkout['nights'] }} malam</span>
-                                    <span class="col-span-3 text-right font-bold text-gray-900">Rp{{ number_format($item['price'] * $item['qty'] * $checkout['nights'], 0, ',', '.') }}</span>
+                                    <span class="col-span-9 text-gray-600">Biaya Pengantaran ({{ $checkout['pickup_method'] === 'delivery' ? 'Antar ke Area' : 'Basecamp' }})</span>
+                                    <span class="col-span-3 text-right font-bold {{ $checkout['delivery_fee'] > 0 ? 'text-gray-900' : 'text-[#14652A]' }}">
+                                        {{ $checkout['delivery_fee'] > 0 ? 'Rp' . number_format($checkout['delivery_fee'], 0, ',', '.') : 'Gratis' }}
+                                    </span>
                                 </div>
-                            @endforeach
-                            <div class="grid grid-cols-12 items-center gap-1">
-                                <span class="col-span-9 text-gray-600">Biaya Pengantaran ({{ $checkout['pickup_method'] === 'delivery' ? 'Antar ke Area' : 'Basecamp' }})</span>
-                                <span class="col-span-3 text-right font-bold {{ $checkout['delivery_fee'] > 0 ? 'text-gray-900' : 'text-[#14652A]' }}">
-                                    {{ $checkout['delivery_fee'] > 0 ? 'Rp' . number_format($checkout['delivery_fee'], 0, ',', '.') : 'Gratis' }}
-                                </span>
+                                <div class="pt-1.5 border-t border-[#CDECD3] flex justify-between font-bold text-gray-800">
+                                    <span>Subtotal Penyewaan</span>
+                                    <span class="text-[#14652A]">Rp{{ number_format($checkout['rental_subtotal'], 0, ',', '.') }}</span>
+                                </div>
                             </div>
-                            <div class="pt-1.5 border-t border-[#CDECD3] flex justify-between font-bold text-gray-800">
-                                <span>Subtotal Penyewaan</span>
-                                <span class="text-[#14652A]">Rp{{ number_format($checkout['rental_subtotal'], 0, ',', '.') }}</span>
+                        @else
+                            <div class="pl-6 text-[11px] text-gray-600">
+                                Tanpa sewa peralatan tambahan (reservasi tempat camping saja).
                             </div>
-                        </div>
+                        @endif
                     </div>
 
                     {{-- Total Pembayaran --}}

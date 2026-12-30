@@ -648,7 +648,7 @@ class HomeController extends Controller
             'zone_code' => ['required', 'string', 'max:30'],
             'zone_price' => ['required', 'numeric', 'min:0'],
             'guest_count' => ['required', 'integer', 'min:1', 'max:30'],
-            'items_json' => ['required', 'string'],
+            'items_json' => ['nullable', 'string'],
         ], [
             'customer_name.required' => 'Nama lengkap wajib diisi.',
             'whatsapp_number.required' => 'Nomor WhatsApp wajib diisi.',
@@ -657,9 +657,10 @@ class HomeController extends Controller
             'return_date.after_or_equal' => 'Tanggal pengembalian tidak boleh sebelum tanggal pengambilan.',
         ]);
 
-        $rawItems = json_decode($validated['items_json'], true);
-        if (! is_array($rawItems) || count($rawItems) === 0) {
-            return back()->withInput()->with('error', 'Silakan pilih minimal 1 peralatan camping terlebih dahulu.');
+        $rawJson = trim((string) ($validated['items_json'] ?? ''));
+        $rawItems = $rawJson !== '' ? json_decode($rawJson, true) : [];
+        if ($rawJson !== '' && ! is_array($rawItems)) {
+            $rawItems = [];
         }
 
         $catalogById = collect($this->getEquipmentCatalog())->keyBy('id');
@@ -667,6 +668,9 @@ class HomeController extends Controller
         $dailyEquipmentSum = 0;
 
         foreach ($rawItems as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
             $id = $item['id'] ?? null;
             $qty = max(1, (int) ($item['qty'] ?? 1));
             if ($id && $catalogById->has($id)) {
@@ -682,10 +686,7 @@ class HomeController extends Controller
             }
         }
 
-        if (count($normalizedItems) === 0) {
-            return back()->withInput()->with('error', 'Item peralatan yang dipilih tidak valid.');
-        }
-
+        $hasEquipment = count($normalizedItems) > 0;
         $pickup = Carbon::parse($validated['pickup_date']);
         $return = Carbon::parse($validated['return_date']);
         $nights = max(1, $pickup->diffInDays($return));
@@ -704,7 +705,7 @@ class HomeController extends Controller
         $zoneTotal = $spotTotal + $guestTotal;
 
         $equipmentSubtotal = $dailyEquipmentSum * $nights;
-        $deliveryFee = $validated['pickup_method'] === 'delivery' ? 25000 : 0;
+        $deliveryFee = ($hasEquipment && $validated['pickup_method'] === 'delivery') ? 25000 : 0;
         $rentalSubtotalWithDelivery = $equipmentSubtotal + $deliveryFee;
         $grandTotal = $zoneTotal + $rentalSubtotalWithDelivery;
 
@@ -818,7 +819,7 @@ class HomeController extends Controller
                 ];
             }
 
-            if ((int) round((float) $checkout['delivery_fee']) > 0) {
+            if (count($checkout['items']) > 0 && (int) round((float) $checkout['delivery_fee']) > 0) {
                 $itemDetails[] = [
                     'id' => 'DELIVERY-FEE',
                     'price' => (int) round((float) $checkout['delivery_fee']),
@@ -916,7 +917,7 @@ class HomeController extends Controller
                 SpotBooking::create($spotData);
             }
 
-            if (Schema::hasTable('equipment_rentals')) {
+            if (count($checkout['items']) > 0 && Schema::hasTable('equipment_rentals')) {
                 $rentalData = [
                     'rental_code' => $rentalCode,
                     'user_id' => Auth::id(),

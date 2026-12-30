@@ -281,4 +281,50 @@ class MidtransPaymentTest extends TestCase
 
         $this->assertSame('Confirmed', $spot->fresh()->status);
     }
+
+    public function test_spot_only_checkout_without_equipment_proceeds_to_payment_and_midtrans_snap(): void
+    {
+        $capturedPayload = null;
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => function ($request) use (&$capturedPayload) {
+                $capturedPayload = $request->data();
+
+                return Http::response([
+                    'token' => 'snap-spot-only-token',
+                    'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-spot-only-token',
+                ], 201);
+            },
+        ]);
+
+        $user = User::factory()->create(['role' => 'user', 'email' => 'spotonly@example.com']);
+
+        $this->actingAs($user)
+            ->post(route('guest.booking.checkout'), [
+                'customer_name' => 'Farros Althaf',
+                'whatsapp_number' => '081297093583',
+                'pickup_date' => now()->addDays(2)->toDateString(),
+                'return_date' => now()->addDays(4)->toDateString(),
+                'pickup_method' => 'delivery',
+                'zone_code' => 'A-003',
+                'zone_price' => 150000,
+                'guest_count' => 5,
+                'items_json' => '[]',
+            ])
+            ->assertRedirect(route('guest.payment.show'));
+
+        $this->actingAs($user)
+            ->get(route('guest.payment.show'))
+            ->assertOk()
+            ->assertSee('Tanpa sewa peralatan tambahan');
+
+        $payRes = $this->actingAs($user)
+            ->postJson(route('guest.payment.process'), ['payment_method' => 'midtrans_snap'])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'snap_token' => 'snap-spot-only-token']);
+
+        $orderId = $payRes->json('order_id');
+        $this->assertSame(500000, $capturedPayload['transaction_details']['gross_amount']);
+        $this->assertSame(1, SpotBooking::where('midtrans_order_id', $orderId)->count());
+        $this->assertSame(0, EquipmentRental::where('midtrans_order_id', $orderId)->count());
+    }
 }
