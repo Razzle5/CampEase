@@ -122,7 +122,7 @@
 @endphp
 
 <div class="bg-[#163A2B] text-white py-8 sm:py-10">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <a href="{{ route('booking.index') }}"
                class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-100 hover:text-white mb-2 min-h-[32px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded">
@@ -143,78 +143,59 @@
     </div>
 </div>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 overflow-x-hidden">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {{-- Digital receipt card with diagonal CAMPEASE watermark --}}
-        <div class="lg:col-span-7 flex justify-center">
-            <article id="campease-receipt"
-                     aria-label="Bukti Transaksi CampEase"
-                     class="w-full max-w-md bg-white rounded-2xl border border-[#D4DFD8] shadow-sm overflow-hidden">
-                <header class="px-5 py-3.5 border-b border-[#E3ECE6] bg-white flex items-center justify-between gap-3">
-                    <h2 class="text-base font-extrabold text-[#163A2B] tracking-tight">Bukti Transaksi</h2>
-                    <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#163A2B]">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M3 20h18L12 4 3 20z" />
-                            <path d="M12 4v16" />
-                        </svg>
-                        <span>CampEase</span>
-                    </span>
-                </header>
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 overflow-x-hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {{-- Left Column: Full Reservation Details --}}
+        <div class="lg:col-span-7 space-y-6">
+            <section class="bg-white rounded-2xl p-6 border border-[#D4DFD8] shadow-xs">
+                <h2 class="text-sm font-extrabold text-gray-900 uppercase tracking-wider pb-3 border-b border-gray-100 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-campground text-[#163A2B]" aria-hidden="true"></i>
+                    <span>Informasi Tempat &amp; Jadwal</span>
+                </h2>
 
-                <div class="px-5 pt-7 pb-6"
-                     style="background-color: #FFFFFF; background-image: url('data:image/svg+xml,{{ $watermarkSvg }}'); background-repeat: repeat; background-size: 220px 140px;">
-                    <span class="sr-only">Watermark CAMPEASE</span>
-
-                    <div class="flex flex-col items-center text-center pb-5">
-                        <div class="w-20 h-20 rounded-full {{ $receiptRingBg }} flex items-center justify-center mb-3">
-                            <div class="w-14 h-14 rounded-full {{ $receiptCircleBg }} text-white flex items-center justify-center shadow-xs">
-                                <i class="fa-solid {{ $receiptIconClass }} text-2xl" aria-hidden="true"></i>
-                            </div>
-                        </div>
-                        <p class="text-base font-extrabold text-[#163A2B]">{{ $receiptStatusTitle }}</p>
-                        <p class="text-xs text-[#526058] mt-1">{{ $receiptTimestamp }}</p>
-                        <p class="text-2xl sm:text-[26px] font-black text-[#163A2B] tracking-tight tabular-nums mt-2.5">
-                            {{ $amountReceiptHeader }}
-                        </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="p-4 rounded-xl bg-[#F3F8F4] border border-[#CFE6D4]">
+                        <span class="text-[#526058] block">Kode Tempat Camping</span>
+                        <span class="text-lg font-black text-[#163A2B]">{{ $spotBooking->spot_code }}</span>
+                        <span class="block text-[11px] text-[#526058] mt-0.5">Area Camping {{ $spotBooking->area_code }}</span>
                     </div>
-
-                    <dl class="divide-y divide-[#E5ECE7] border-t border-b border-[#E5ECE7] text-xs">
-                        @foreach($receiptRows as $row)
-                            <div class="py-3 flex items-start justify-between gap-4">
-                                <dt class="text-[#526058] font-medium shrink-0 max-w-[46%]">{{ $row['label'] }}</dt>
-                                <dd class="text-right break-words min-w-0 flex items-center justify-end gap-2 {{ ! empty($row['strong']) ? 'font-black text-[#163A2B]' : 'font-bold text-gray-900' }} {{ ! empty($row['mono']) ? 'font-mono' : '' }} tabular-nums">
-                                    @if(! empty($row['has_logo']) && $methodLogo)
-                                        <span class="shrink-0 w-10 h-6 rounded bg-white border border-gray-200 px-1 flex items-center justify-center">
-                                            <img src="{{ $methodLogo }}" alt="{{ $methodName }}" class="max-h-4 max-w-full w-auto h-auto object-contain">
-                                        </span>
-                                    @endif
-                                    <span class="break-words">{{ $row['value'] }}</span>
-                                </dd>
-                            </div>
-                        @endforeach
-                    </dl>
-
-                    <p class="text-[11px] text-[#526058] text-center mt-4">
-                        Bukti pembayaran digital CampEase (Gunung Lestari Camping Ground)
-                    </p>
-
-                    <div id="receipt-download-error" role="alert" class="hidden mt-3 rounded-xl px-3 py-2 text-xs font-medium bg-red-50 border border-red-200 text-red-800"></div>
-
-                    <button type="button"
-                            id="download-receipt-png-btn"
-                            class="mt-4 w-full min-h-[44px] py-2.5 px-4 rounded-full border-2 border-[#163A2B] bg-white hover:bg-[#163A2B] text-[#163A2B] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#163A2B] disabled:opacity-60 disabled:cursor-not-allowed text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
-                        <span id="download-receipt-png-label">Download PNG</span>
-                    </button>
+                    <div class="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                        <span class="text-[#526058] block">Durasi &amp; Pengunjung</span>
+                        <span class="text-sm font-extrabold text-gray-900 block mt-0.5">{{ $spotBooking->duration_nights }} Malam &bull; {{ $spotBooking->guest_count }} Orang</span>
+                        <span class="block text-[11px] text-[#526058] mt-0.5">Dibuat: {{ $spotBooking->created_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</span>
+                    </div>
+                    <div>
+                        <span class="text-[#526058] font-semibold uppercase text-[10px] block">Tanggal Check-In</span>
+                        <span class="text-sm font-bold text-gray-900 mt-0.5 block">{{ $spotBooking->check_in->format('d M Y') }}</span>
+                    </div>
+                    <div>
+                        <span class="text-[#526058] font-semibold uppercase text-[10px] block">Tanggal Check-Out</span>
+                        <span class="text-sm font-bold text-gray-900 mt-0.5 block">{{ $spotBooking->check_out->format('d M Y') }}</span>
+                    </div>
                 </div>
-            </article>
-        </div>
+            </section>
 
-        {{-- Right Column: Reservation summary and actions --}}
-        <aside class="lg:col-span-5 space-y-5 lg:sticky lg:top-24">
-            <div class="bg-white rounded-2xl p-5 border border-[#D4DFD8] shadow-xs space-y-4">
-                <h2 class="text-sm font-extrabold text-gray-900 pb-3 border-b border-gray-100">
-                    Ringkasan Reservasi
+            <section class="bg-white rounded-2xl p-6 border border-[#D4DFD8] shadow-xs">
+                <h2 class="text-sm font-extrabold text-gray-900 uppercase tracking-wider pb-3 border-b border-gray-100 mb-4 flex items-center gap-2">
+                    <i class="fa-regular fa-user text-[#163A2B]" aria-hidden="true"></i>
+                    <span>Data Pemesan</span>
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <span class="text-[#526058] font-semibold uppercase text-[10px] block">Nama Lengkap</span>
+                        <span class="text-sm font-bold text-gray-900 mt-0.5 block">{{ $spotBooking->customer_name }}</span>
+                    </div>
+                    <div>
+                        <span class="text-[#526058] font-semibold uppercase text-[10px] block">Nomor WhatsApp</span>
+                        <span class="text-sm font-bold text-gray-900 mt-0.5 block">{{ $spotBooking->whatsapp_number }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white rounded-2xl p-6 border border-[#D4DFD8] shadow-xs space-y-4">
+                <h2 class="text-sm font-extrabold text-gray-900 uppercase tracking-wider pb-3 border-b border-gray-100 flex items-center gap-2">
+                    <i class="fa-solid fa-file-invoice text-[#163A2B]" aria-hidden="true"></i>
+                    <span>Rincian Biaya</span>
                 </h2>
 
                 <div class="space-y-2.5 text-xs">
@@ -249,20 +230,20 @@
 
                     <div class="pt-3 border-t border-gray-200 flex justify-between items-baseline">
                         <span class="text-sm font-bold text-gray-900">{{ $isPaid ? 'Total Dibayar' : 'Total Tagihan' }}</span>
-                        <span class="text-lg font-black text-[#163A2B] tabular-nums">{{ $amountFormatted }}</span>
+                        <span class="text-xl font-black text-[#163A2B] tabular-nums">{{ $amountFormatted }}</span>
                     </div>
                 </div>
 
                 @if($isPaid)
                     <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
                         <i class="fa-solid fa-shield-halved mt-0.5 shrink-0" aria-hidden="true"></i>
-                        <span>Tunjukkan file PNG bukti pembayaran ini saat check-in di Basecamp Gunung Lestari.</span>
+                        <span>Tunjukkan file PNG bukti pembayaran saat check-in di Basecamp Gunung Lestari.</span>
                     </div>
                 @endif
 
                 @if($canResumeMidtrans)
                     <div id="detail-payment-feedback" role="alert" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
-                    <div class="space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <button type="button" id="detail-pay-now-btn"
                                 class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#163A2B] hover:bg-[#0F2A1F] text-white text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-2">
                             <i class="fa-regular fa-credit-card" aria-hidden="true"></i>
@@ -276,19 +257,86 @@
                     </div>
                 @endif
 
-                @if(! $isCancelled && ! in_array($spotBooking->status, ['Checked In', 'Checked Out', 'Completed', 'Selesai'], true))
-                    <form action="{{ route('booking.spot.cancel', $spotBooking->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan reservasi ini?')">
-                        @csrf
-                        <button type="submit" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition cursor-pointer">
-                            Batalkan Reservasi
-                        </button>
-                    </form>
-                @endif
+                <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    @if(! $isCancelled && ! in_array($spotBooking->status, ['Checked In', 'Checked Out', 'Completed', 'Selesai'], true))
+                        <form action="{{ route('booking.spot.cancel', $spotBooking->id) }}" method="POST" class="sm:flex-1" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan reservasi ini?')">
+                            @csrf
+                            <button type="submit" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition cursor-pointer">
+                                Batalkan Reservasi
+                            </button>
+                        </form>
+                    @endif
 
-                <a href="{{ route('guest.booking') }}" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#234B36] hover:bg-[#163A2B] text-white text-xs font-bold flex items-center justify-center transition">
-                    Booking Tempat Lagi
-                </a>
-            </div>
+                    <a href="{{ route('guest.booking') }}" class="sm:flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#234B36] hover:bg-[#163A2B] text-white text-xs font-bold flex items-center justify-center transition">
+                        Booking Tempat Lagi
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        {{-- Right Column: Digital receipt card with diagonal CAMPEASE watermark --}}
+        <aside class="lg:col-span-5 lg:sticky lg:top-24 flex justify-center lg:justify-end">
+            <article id="campease-receipt"
+                     aria-label="Bukti Transaksi CampEase"
+                     class="w-full max-w-md bg-white rounded-2xl border border-[#D4DFD8] shadow-sm overflow-hidden">
+                <header class="px-5 py-3.5 border-b border-[#E3ECE6] bg-white flex items-center justify-between gap-3">
+                    <h2 class="text-base font-extrabold text-[#163A2B] tracking-tight">Bukti Transaksi</h2>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#163A2B]">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 20h18L12 4 3 20z" />
+                            <path d="M12 4v16" />
+                        </svg>
+                        <span>CampEase</span>
+                    </span>
+                </header>
+
+                <div class="px-5 pt-6 pb-5"
+                     style="background-color: #FFFFFF; background-image: url('data:image/svg+xml,{{ $watermarkSvg }}'); background-repeat: repeat; background-size: 220px 140px;">
+                    <span class="sr-only">Watermark CAMPEASE</span>
+
+                    <div class="flex flex-col items-center text-center pb-4">
+                        <div class="w-16 h-16 rounded-full {{ $receiptRingBg }} flex items-center justify-center mb-2.5">
+                            <div class="w-12 h-12 rounded-full {{ $receiptCircleBg }} text-white flex items-center justify-center shadow-xs">
+                                <i class="fa-solid {{ $receiptIconClass }} text-xl" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <p class="text-sm font-extrabold text-[#163A2B]">{{ $receiptStatusTitle }}</p>
+                        <p class="text-[11px] text-[#526058] mt-0.5">{{ $receiptTimestamp }}</p>
+                        <p class="text-2xl font-black text-[#163A2B] tracking-tight tabular-nums mt-2">
+                            {{ $amountReceiptHeader }}
+                        </p>
+                    </div>
+
+                    <dl class="divide-y divide-[#E5ECE7] border-t border-b border-[#E5ECE7] text-[11px]">
+                        @foreach($receiptRows as $row)
+                            <div class="py-2.5 flex items-start justify-between gap-3">
+                                <dt class="text-[#526058] font-medium shrink-0 max-w-[46%]">{{ $row['label'] }}</dt>
+                                <dd class="text-right break-words min-w-0 flex items-center justify-end gap-1.5 {{ ! empty($row['strong']) ? 'font-black text-[#163A2B]' : 'font-bold text-gray-900' }} {{ ! empty($row['mono']) ? 'font-mono' : '' }} tabular-nums">
+                                    @if(! empty($row['has_logo']) && $methodLogo)
+                                        <span class="shrink-0 w-9 h-5 rounded bg-white border border-gray-200 px-1 flex items-center justify-center">
+                                            <img src="{{ $methodLogo }}" alt="{{ $methodName }}" class="max-h-3.5 max-w-full w-auto h-auto object-contain">
+                                        </span>
+                                    @endif
+                                    <span class="break-words">{{ $row['value'] }}</span>
+                                </dd>
+                            </div>
+                        @endforeach
+                    </dl>
+
+                    <p class="text-[10px] text-[#526058] text-center mt-3.5">
+                        Bukti pembayaran digital CampEase (Gunung Lestari Camping Ground)
+                    </p>
+
+                    <div id="receipt-download-error" role="alert" class="hidden mt-3 rounded-xl px-3 py-2 text-xs font-medium bg-red-50 border border-red-200 text-red-800"></div>
+
+                    <button type="button"
+                            id="download-receipt-png-btn"
+                            class="mt-3.5 w-full min-h-[44px] py-2.5 px-4 rounded-full border-2 border-[#163A2B] bg-white hover:bg-[#163A2B] text-[#163A2B] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#163A2B] disabled:opacity-60 disabled:cursor-not-allowed text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
+                        <span id="download-receipt-png-label">Download PNG</span>
+                    </button>
+                </div>
+            </article>
         </aside>
     </div>
 </div>
